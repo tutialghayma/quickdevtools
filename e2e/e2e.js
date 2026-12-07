@@ -5,12 +5,13 @@ const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SITE = path.resolve(__dirname, '..', 'site');
 const hdr = fs.readFileSync(path.join(SITE, '_headers'), 'utf8');
 const csp = (hdr.match(/Content-Security-Policy: (.*)/) || [])[1];
+const swcsp = (hdr.match(/\/sw\.js\n(?:  .*\n)*?  Content-Security-Policy: (.*)/) || [])[1];
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.xml': 'application/xml', '.txt': 'text/plain' };
 const srv = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(SITE, p);
   if (!f.startsWith(SITE) || !fs.existsSync(f)) { r.writeHead(404, { 'Content-Security-Policy': csp }); return r.end('nf'); }
-  r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'text/plain', 'Content-Security-Policy': csp }); r.end(fs.readFileSync(f));
+  r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'text/plain', 'Content-Security-Policy': p === '/sw.js' ? swcsp : csp }); r.end(fs.readFileSync(f));
 });
 let pass = 0, fail = 0; const fails = [];
 function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
@@ -94,6 +95,26 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   await yp.waitForFunction(() => /Matches the schema/.test(document.getElementById('o').innerText), null, { timeout: 5000 }).catch(() => {});
   ok(/Matches the schema/.test(await yp.innerText('#o')) && /structure and types only/.test(await yp.innerText('#o')), 'yaml: valid ConfigMap matches and the label says structure and types only');
   const r404 = await pg.goto(base + '/no-such-page'); ok(r404.status() === 404, '404 status for unknown path');
+  ok(!/^\/\*$/m.test(hdr) && /connect-src 'self'/.test(swcsp || '') && /connect-src 'none'/.test(csp), 'headers: no /* rule (it would add the page CSP to /sw.js), /sw.js has its own CSP, pages keep connect-src none');
+  if (BROWSER === 'chromium') {
+    const sctx = await b.newContext(); const sp = await sctx.newPage(); const serr = [];
+    sp.on('console', m => { if (m.type() === 'error') serr.push(m.text()); }); sp.on('pageerror', e => serr.push(e.message));
+    await sp.goto(base + '/', { waitUntil: 'networkidle' });
+    await sp.evaluate(() => navigator.serviceWorker.ready).catch(() => {});
+    await sp.reload({ waitUntil: 'networkidle' });
+    ok(await sp.evaluate(() => !!navigator.serviceWorker.controller), 'pwa: service worker installs under the strict CSP and controls the page');
+    await sctx.setOffline(true);
+    for (const u of ['/', '/ar/', '/yaml/', '/cron/', '/ar/systemd/', '/no-such-page']) {
+      const r = await sp.goto(base + u).catch(() => null);
+      if (u === '/no-such-page') ok(!r || r.status() !== 200, 'pwa: unknown path is not served as a page offline');
+      else ok(r && r.status() === 200 && (await sp.title()).length > 5, 'pwa: ' + u + ' loads offline');
+    }
+    const yp2 = await sctx.newPage(); await yp2.goto(base + '/yaml/'); await yp2.fill('#i', 'a: 1\nb: [');
+    await yp2.waitForFunction(() => /error/i.test(document.getElementById('o').innerText), null, { timeout: 5000 }).catch(() => {});
+    ok(/line 2/.test(await yp2.innerText('#o')), 'pwa: YAML validator works offline');
+    ok(serr.length === 0, 'pwa: no console errors ' + serr.slice(0, 2).join(' | '));
+    await sctx.close();
+  }
   await b.close(); srv.close();
   console.log('e2e assertions: ' + (pass + fail) + ' passed: ' + pass + ' failed: ' + fail); console.log(axeSummary.filter(s => !/clean$/.test(s)).slice(0, 12).join('\n'));
   fails.slice(0, 15).forEach(f => console.log('FAIL', f)); process.exit(fail ? 1 : 0);

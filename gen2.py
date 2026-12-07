@@ -278,7 +278,7 @@ def html_doc(lang, slug, title, desc, body, script='', jsfiles='', asset=None):
     return f'''<!doctype html><html lang="{lang}" dir="{'rtl' if lang=='ar' else 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{gsc}
 <title>{full_title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{BASE}{path(slug, lang)}">{hre}
 <meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:type" content="website"><meta property="og:locale" content="{'ar_AR' if lang=='ar' else 'en_US'}">
-<meta name="color-scheme" content="light dark"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b6bcb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E%26gt;_%3C/text%3E%3C/svg%3E"><script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/app.css"></head><body>{header(lang, slug)}<main><div class="w">{body}</div></main>{footer(lang)}{jsfiles}<script src="/assets/{asset}.js"></script></body></html>'''
+<meta name="color-scheme" content="light dark"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b6bcb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E%26gt;_%3C/text%3E%3C/svg%3E"><script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/app.css"></head><body>{header(lang, slug)}<main><div class="w">{body}</div></main>{footer(lang)}{jsfiles}<script src="/assets/{asset}.js"></script><script src="/reg.js"></script></body></html>'''
 
 def write(slug, lang, content):
     d = 'site' + path(slug, lang); os.makedirs(d, exist_ok=True); open(d + 'index.html', 'w', encoding='utf-8').write(content)
@@ -329,5 +329,25 @@ def alt(u):
     slug = slug.replace('ar', '', 1) if slug == 'ar' else slug
     return ''.join('<xhtml:link rel="alternate" hreflang="%s" href="%s%s"/>' % (x, BASE, path(slug or None, x)) for x in ('en', 'ar'))
 open('site/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod>%s</url>' % (BASE, u, TODAY, alt(u)) for u in urls) + '</urlset>')
-open('site/_headers', 'w').write("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()\n  Cross-Origin-Opener-Policy: same-origin\n  Strict-Transport-Security: max-age=31536000\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\n/lib.js\n  Cache-Control: public, max-age=3600\n/lib2.js\n  Cache-Control: public, max-age=3600\n")
+SEC = "  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()\n  Cross-Origin-Opener-Policy: same-origin\n  Strict-Transport-Security: max-age=31536000\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\n"
+# Cloudflare Pages adds the headers of every matching rule, so a /* rule would also put the page CSP on /sw.js.
+# The service worker needs its own CSP (connect-src 'self'), so the page rules list paths and leave /sw.js out.
+PAGE_RULES = ['/', '/*/', '/404.html', '/assets/*', '/schemas/*', '/lib.js', '/lib2.js', '/yaml-tool.js', '/regex-worker.js', '/reg.js', '/robots.txt', '/sitemap.xml']
+hdr = ''.join(r + '\n' + SEC for r in PAGE_RULES)
+hdr += "/sw.js\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Strict-Transport-Security: max-age=31536000\n  Content-Security-Policy: default-src 'none'; connect-src 'self'\n  Cache-Control: no-cache\n"
+hdr = hdr.replace('/lib.js\n' + SEC, '/lib.js\n' + SEC + '  Cache-Control: public, max-age=3600\n').replace('/lib2.js\n' + SEC, '/lib2.js\n' + SEC + '  Cache-Control: public, max-age=3600\n')
+open('site/_headers', 'w').write(hdr)
+open('site/reg.js', 'w').write("if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})});")
+import hashlib
+files = []
+for root, _, fs in os.walk('site'):
+    for f in fs:
+        p = os.path.join(root, f)[len('site'):]
+        if p in ('/sw.js', '/_headers', '/robots.txt', '/sitemap.xml') or p.startswith('/schemas/'): continue
+        files.append(p)
+files.sort()
+h = hashlib.sha256()
+for p in files: h.update(p.encode()); h.update(open('site' + p, 'rb').read())
+pre = [('/' if p == '/index.html' else p[:-10] if p.endswith('/index.html') else p) for p in files]
+open('site/sw.js', 'w').write("var C='qdt-%s',A=%s;\nself.addEventListener('install',function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll(A.map(function(u){return new Request(u,{cache:'reload'})}))}).then(function(){return self.skipWaiting()}))});\nself.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n!==C}).map(function(n){return caches.delete(n)}))}).then(function(){return self.clients.claim()}))});\nself.addEventListener('fetch',function(e){var r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin)return;e.respondWith(fetch(r).then(function(res){if(res.ok){var cp=res.clone();caches.open(C).then(function(c){c.put(r,cp)})}return res}).catch(function(){return caches.match(r).then(function(m){return m||caches.match(r,{ignoreSearch:true})})}))});\n" % (h.hexdigest()[:12], json.dumps(pre)))
 print(len(urls), 'pages')
