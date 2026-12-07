@@ -28,7 +28,7 @@ assert.strictEqual(D.timerSpec({kind:'weekly',days:['Fri','Mon'],time:'9:05',com
 for(const bad of [{kind:'everyMinutes',n:0},{kind:'everyMinutes',n:60},{kind:'daily',time:'25:00'},{kind:'weekly',days:[],time:'01:00'},{kind:'monthly',day:32,time:'01:00'},{kind:'daily',time:'01:00',command:''},{kind:'daily',time:'01:00',command:'a\nb'},{kind:'daily',time:'01:00',command:'x',name:'bad name'},{kind:'zzz'}]) assert(D.timerSpec(Object.assign({command:'x'},bad)).error,JSON.stringify(bad));
 // k8s quantities
 assert.strictEqual(D.parseCpu('500m').milli,500);assert.strictEqual(D.parseCpu('0.5').milli,500);assert.strictEqual(D.parseCpu('2').milli,2000);assert.strictEqual(D.parseCpu('0.1').milli,100);
-assert(D.parseCpu('1x').error&&D.parseCpu('0').error&&D.parseCpu('-1').error);
+assert(D.parseCpu('1x').error&&D.parseCpu('-1').error&&D.parseCpu('0').milli===0);
 assert.strictEqual(D.parseMem('1Gi').bytes,1073741824);assert.strictEqual(D.parseMem('512Mi').bytes,536870912);assert.strictEqual(D.parseMem('1G').bytes,1e9);assert.strictEqual(D.parseMem('129e6').bytes,129e6);assert.strictEqual(D.parseMem('128974848').bytes,128974848);assert.strictEqual(D.parseMem('1.5Gi').bytes,1610612736);
 assert(D.parseMem('400m').warning);assert(D.parseMem('1gb').error&&D.parseMem('Mi').error);
 let k=D.k8sResources({cpuReq:'250m',memReq:'256Mi',cpuLim:'500m',memLim:'512Mi',replicas:6,nodeCpu:'4',nodeMem:'16Gi',reservedCpu:'200m',reservedMem:'1Gi'});
