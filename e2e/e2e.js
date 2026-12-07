@@ -72,6 +72,16 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   await yp.fill('#i', 'a: 1\nb: [x, y]\n'); await yp.click('#j'); ok(/"b": \[/.test(await yp.innerText('#o2')), 'yaml: convert to JSON');
   await yp.fill('#i', '['.repeat(5000) + ']'.repeat(5000)); ok(/deeper than/.test(await yp.innerText('#o')), 'yaml: deep nesting refused without freezing');
   ok(yReq.every(l => l.startsWith('GET ' + base)), 'yaml: no requests leave the origin');
+  await yp.selectOption('#m', 'github-actions'); await yp.fill('#i', 'on: push\nunknown_key: 1\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n');
+  await yp.waitForFunction(() => /Schema errors/.test(document.getElementById('o').innerText), null, { timeout: 5000 }).catch(() => {});
+  ok(/Schema errors/.test(await yp.innerText('#o')) && /line 2/.test(await yp.innerText('#o')) && /unknown_key/.test(await yp.innerText('#o')), 'yaml: GitHub Actions schema error with line number (validator loaded under strict CSP)');
+  await yp.fill('#i', 'on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n');
+  await yp.waitForFunction(() => /Matches the schema/.test(document.getElementById('o').innerText), null, { timeout: 5000 }).catch(() => {});
+  ok(/Matches the schema/.test(await yp.innerText('#o')) && /structure and types only/.test(await yp.innerText('#o')), 'yaml: valid workflow matches schema and the label says structure and types only');
+  await yp.selectOption('#m', 'compose'); await yp.fill('#i', 'services:\n  web:\n    image: nginx\n    bogus_option: true\n');
+  await yp.waitForFunction(() => /Schema errors/.test(document.getElementById('o').innerText), null, { timeout: 5000 }).catch(() => {});
+  ok(/line 4/.test(await yp.innerText('#o')) && /bogus_option/.test(await yp.innerText('#o')), 'yaml: Compose schema error with line number');
+  ok(yReq.every(l => l.startsWith('GET ' + base)), 'yaml: schema files are same-origin requests only');
   const r404 = await pg.goto(base + '/no-such-page'); ok(r404.status() === 404, '404 status for unknown path');
   await b.close(); srv.close();
   console.log('e2e assertions: ' + (pass + fail) + ' passed: ' + pass + ' failed: ' + fail); console.log(axeSummary.filter(s => !/clean$/.test(s)).slice(0, 12).join('\n'));
