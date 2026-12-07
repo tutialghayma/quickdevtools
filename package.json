@@ -5,7 +5,7 @@
   "scripts": {
     "build": "python3 gen2.py",
     "pretest": "node build-schemas.mjs",
-    "test": "node test.js && node test2.js && node --test test3.js test4.js test5.js test6.js test7.js test8.js",
+    "test": "node test.js && node test2.js && node --test test3.js test4.js test5.js test6.js test7.js test8.js test9.js",
     "coverage": "c8 --check-coverage --lines 98 --branches 90 --include=lib.js --include=lib2.js --reporter=text npm test",
     "build:yaml": "node build-yaml.mjs",
     "build:schemas": "node build-schemas.mjs",
