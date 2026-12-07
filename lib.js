@@ -88,7 +88,7 @@
       else if (m[1].includes('-')) { const [a, b] = m[1].split('-'); lo = val(a); hi = val(b); }
       else { lo = val(m[1]); hi = m[2] ? max : lo; }
       if (isNaN(lo) || isNaN(hi)) return null;
-      if (names === DAYS) { if (lo === 7) lo = 0; if (hi === 7 && m[1].includes('-')) hi = 7; }
+      // day-of-week 7 is Sunday (same as 0); the loop below maps 7 to 0, so a lone 7 must stay 7
       if (lo < min || hi > (names === DAYS ? 7 : max) || lo > hi) return null;
       for (let i = lo; i <= hi; i += step) out.add(names === DAYS && i === 7 ? 0 : i);
     }

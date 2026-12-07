@@ -17,17 +17,34 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Unit, cross-check and property tests with coverage
-        run: npx c8 --include=lib.js --include=lib2.js --reporter=text npm test
+      - name: Unit, cross-check and property tests, coverage gate (lines 98, branches 90)
+        run: npm run coverage
       - run: python3 gen2.py
-      - name: Browser end-to-end tests (CSP, network, a11y, dark, RTL, mobile, clipboard)
+      - name: Browser end-to-end tests on Chromium (CSP, network, a11y, dark, RTL, mobile, clipboard, worker)
         run: CHROME_PATH=$(which google-chrome) node e2e/e2e.js
       - uses: actions/upload-artifact@v4
         with:
           name: site
           path: site
+  cross-browser:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.browser == 'webkit' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - run: python3 gen2.py
+      - name: End-to-end on ${{ matrix.browser }}
+        run: BROWSER=${{ matrix.browser }} node e2e/e2e.js
   deploy:
-    needs: test
+    needs: [test, cross-browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
