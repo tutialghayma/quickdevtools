@@ -17,7 +17,7 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const b = await launcher.launch(BROWSER === 'chromium' ? { executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] } : {});
-  const slugs = ['', 'cidr/', 'split/', 'chmod/', 'umask/', 'cron/', 'systemd/', 'k8s/', 'regex/', 'base64/', 'jwt/', 'privacy/', 'about/', 'contact/'];
+  const slugs = ['', 'cidr/', 'split/', 'chmod/', 'umask/', 'cron/', 'systemd/', 'k8s/', 'yaml/', 'regex/', 'base64/', 'jwt/', 'privacy/', 'about/', 'contact/'];
   const pages = []; for (const s of slugs) { pages.push('/' + s); pages.push('/ar/' + s); }
   const axeSummary = [];
   for (const p of pages) {
@@ -62,6 +62,16 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   await rp.waitForFunction(() => /10-20/.test(document.getElementById('o').innerText), null, { timeout: 3000 }).catch(() => {});
   ok(/10-20/.test(await rp.innerText('#o')), 'normal regex still matches after a timeout');
   ok(reqLog.length > 0 && reqLog.every(l => l.startsWith('GET ') && !/secret|eyJ|aaaa/.test(l)) && reqLog.every(l => !l.split(' ')[1].includes('?')), 'only GET requests for static assets, no query strings or bodies carrying input (' + reqLog.length + ' requests)');
+  // YAML tool: validate, warn, convert, repair with diff then apply, bomb refused, nothing sent
+  const yp = await ctx.newPage(); const yReq = []; yp.on('request', r => yReq.push(r.method() + ' ' + r.url())); await yp.goto(base + '/yaml/', { waitUntil: 'networkidle' });
+  ok(/Valid YAML/.test(await yp.innerText('#o')) && /"yes"/.test(await yp.innerText('#o')), 'yaml: default sample is valid and warns about unquoted yes');
+  await yp.fill('#i', 'a:\n\t- b\n'); ok(/Not valid/.test(await yp.innerText('#o')) && /line 2/.test(await yp.innerText('#o')), 'yaml: tab error shows line number');
+  await yp.click('#r'); ok(/<TAB>/.test(await yp.innerText('#o2')) && /check that the structure/.test(await yp.innerText('#o2')), 'yaml: repair shows diff and a review warning');
+  ok((await yp.inputValue('#i')).includes('\t'), 'yaml: text unchanged until Apply is pressed');
+  await yp.click('#ap'); ok(await yp.inputValue('#i') === 'a:\n  - b\n' && /Valid YAML/.test(await yp.innerText('#o')), 'yaml: Apply writes the repaired text');
+  await yp.fill('#i', 'a: 1\nb: [x, y]\n'); await yp.click('#j'); ok(/"b": \[/.test(await yp.innerText('#o2')), 'yaml: convert to JSON');
+  await yp.fill('#i', '['.repeat(5000) + ']'.repeat(5000)); ok(/deeper than/.test(await yp.innerText('#o')), 'yaml: deep nesting refused without freezing');
+  ok(yReq.every(l => l.startsWith('GET ' + base)), 'yaml: no requests leave the origin');
   const r404 = await pg.goto(base + '/no-such-page'); ok(r404.status() === 404, '404 status for unknown path');
   await b.close(); srv.close();
   console.log('e2e assertions: ' + (pass + fail) + ' passed: ' + pass + ' failed: ' + fail); console.log(axeSummary.filter(s => !/clean$/.test(s)).slice(0, 12).join('\n'));
