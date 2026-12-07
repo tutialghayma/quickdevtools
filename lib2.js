@@ -118,9 +118,13 @@
       for (const r of [nc, nm, rc, rm]) if (r.error) return { error: r.error };
       const ac = nc.milli - rc.milli, am = nm.bytes - rm.bytes;
       if (ac <= 0 || am <= 0) return { error: 'Reserved resources are larger than the node' };
-      const byCpu = Math.floor(ac / cr.milli), byMem = Math.floor(am / mr.bytes);
-      const per = Math.min(byCpu, byMem);
-      out.node = { perNode: per, limitedBy: byCpu < byMem ? 'CPU' : byMem < byCpu ? 'memory' : 'both', nodesNeeded: per >= 1 ? Math.ceil(n / per) : null, fits: per >= 1 };
+      // A request of 0 does not limit scheduling. The kubelet also caps pods per node (default 110).
+      const maxPods = p.maxPods === undefined || p.maxPods === '' ? 110 : Number(p.maxPods);
+      if (!Number.isInteger(maxPods) || maxPods < 1) return { error: 'Max pods per node must be a whole number of 1 or more' };
+      const byCpu = cr.milli > 0 ? Math.floor(ac / cr.milli) : Infinity, byMem = mr.bytes > 0 ? Math.floor(am / mr.bytes) : Infinity;
+      const per = Math.min(byCpu, byMem, maxPods);
+      out.node = { perNode: per, limitedBy: per === maxPods && maxPods < Math.min(byCpu, byMem) ? 'max pods' : byCpu < byMem ? 'CPU' : byMem < byCpu ? 'memory' : 'both', nodesNeeded: per >= 1 ? Math.ceil(n / per) : null, fits: per >= 1 };
+      out.warnings.push('Pods per node counts this workload only. DaemonSets and other pods on the node use part of the allocatable resources too.');
     }
     out.yaml = 'resources:\n  requests:\n    cpu: "' + fmtCpu(cr.milli) + '"\n    memory: "' + fmtMem(mr.bytes) + '"\n' + ((cl || ml) ? '  limits:\n' + (cl ? '    cpu: "' + fmtCpu(cl.milli) + '"\n' : '') + (ml ? '    memory: "' + fmtMem(ml.bytes) + '"\n' : '') : '');
     return out;
@@ -133,7 +137,10 @@
     const out = []; let m; const max = limit || 200;
     while ((m = re.exec(text)) !== null && out.length < max) {
       out.push({ index: m.index, match: m[0], groups: m.slice(1), named: m.groups ? Object.assign({}, m.groups) : null });
-      if (m[0] === '') re.lastIndex++;
+      if (m[0] === '') { // advance past an empty match; by a whole code point in unicode mode (as String.prototype.matchAll does)
+        const cp = (flags.includes('u') || flags.includes('v')) ? text.codePointAt(re.lastIndex) : 0;
+        re.lastIndex += cp > 0xffff ? 2 : 1;
+      }
       if (!global) break;
     }
     return { matches: out, count: out.length, truncated: out.length >= max };
