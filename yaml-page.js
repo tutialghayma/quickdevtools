@@ -2,17 +2,20 @@ var rep=null;
 var SCH={'github-actions':{n:'GitHub Actions workflow',s:'SchemaStore, commit a59b634, 2026-11-19',u:'https://github.com/SchemaStore/schemastore/blob/a59b634656384ee836defa8aab5fe3f0ff3718d5/src/schemas/json/github-workflow.json'},'compose':{n:'Docker Compose',s:'compose-spec, commit 6b3a2a9, 2026-11-17',u:'https://github.com/compose-spec/compose-spec/blob/6b3a2a93e77c30ded1aa8264307e74d1208a6eae/schema/compose-spec.json'}};
 function withSchema(m,cb){if(window.YTSchemas&&YTSchemas[m])return cb();var s=document.createElement('script');s.src='/schemas/'+m+'.js';s.onload=cb;s.onerror=function(){$('o').innerHTML+='<p class="err">'+T('Could not load the schema file.','تعذر تحميل ملف المخطط.')+'</p>'};document.head.appendChild(s)}
 function loc(e){return e.line?T('line ','سطر ')+e.line+(e.col?T(', column ',' عمود ')+e.col:''):''}
+function lk(e){var t=esc(loc(e));return e.line?'<a href="#i" class="jl" data-l="'+e.line+'" data-c="'+(e.col||1)+'">'+t+'</a>':t}
+function jump(l,c){var i=$('i'),t=i.value,p=0,k=1;while(k<l){var n=t.indexOf('\n',p);if(n<0)break;p=n+1;k++}var e=t.indexOf('\n',p);if(e<0)e=t.length;i.focus();i.setSelectionRange(p,e)}
+$('o').addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a.jl');if(!a)return;ev.preventDefault();jump(+a.getAttribute('data-l'),+a.getAttribute('data-c'))});
 function go(){var o=$('o'),v=$('i').value,r=YT.analyze(v),h='';rep=null;
 if(r.error)h+='<p class="err">'+esc(r.error.message)+'</p>';
 else if(r.ok)h+='<p class="ok">'+T('Valid YAML syntax. Documents: ','صياغة YAML صالحة. عدد المستندات: ')+r.docCount+'</p>';
 else h+='<p class="err">'+T('Not valid YAML. Errors: ','YAML غير صالح. عدد الأخطاء: ')+r.errors.length+'</p>';
-r.errors.slice(0,20).forEach(function(e){h+='<p class="err">'+esc(loc(e))+': '+esc(e.message)+'</p>'});
-r.warnings.slice(0,20).forEach(function(w){h+='<p class="warn">'+esc(loc(w))+': '+esc(w.message)+'</p>'});
+r.errors.slice(0,20).forEach(function(e){h+='<p class="err">'+lk(e)+': '+esc(e.message)+'</p>'});
+r.warnings.slice(0,20).forEach(function(w){h+='<p class="warn">'+lk(w)+': '+esc(w.message)+'</p>'});
 o.innerHTML=h;var m=$('m').value;
 if(m&&r.ok)withSchema(m,function(){if($('i').value!==v||$('m').value!==m)return;var sc=YT.schemaCheck(v,YTSchemas[m]),I=SCH[m],hh='<p><b>'+T('Schema check: ','فحص المخطط: ')+esc(I.n)+'</b> ('+esc(I.s)+')</p>';
 if(sc.error)hh+='<p class="err">'+esc(sc.error)+'</p>';
 else if(sc.ok)hh+='<p class="ok">'+T('Matches the schema. This checks structure and types only, not whether the tool accepts the file at runtime.','يطابق المخطط. هذا يفحص البنية والأنواع فقط وليس قبول الأداة للملف وقت التشغيل.')+'</p>';
-else{hh+='<p class="err">'+T('Schema errors: ','أخطاء المخطط: ')+sc.total+'</p>';sc.errors.slice(0,15).forEach(function(e){hh+='<p class="err">'+esc(loc(e))+': '+esc(e.message)+'</p>'})}
+else{hh+='<p class="err">'+T('Schema errors: ','أخطاء المخطط: ')+sc.total+'</p>';sc.errors.slice(0,15).forEach(function(e){hh+='<p class="err">'+lk(e)+': '+esc(e.message)+'</p>'})}
 hh+='<p><a href="'+I.u+'" rel="noopener">'+T('Schema source','مصدر المخطط')+'</a></p>';o.innerHTML+=hh});
 else if(m&&!r.ok&&!r.error)o.innerHTML+='<p class="warn">'+T('Schema check skipped until the syntax errors are fixed.','تم تخطي فحص المخطط حتى تصلح أخطاء الصياغة.')+'</p>'}
 function show(h){$('o2').innerHTML=h}
