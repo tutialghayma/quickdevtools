@@ -87,6 +87,7 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   await yp.fill('#i', 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: three\n  selector:\n    matchLabels: {app: web}\n  template:\n    metadata:\n      labels: {app: web}\n    spec:\n      containers:\n        - name: web\n          image: nginx\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: s\n');
   await yp.waitForFunction(() => /Schema errors/.test(document.getElementById('o').innerText), null, { timeout: 15000 }).catch(() => {});
   ok(/Schema errors/.test(await yp.innerText('#o')) && /replicas must be integer/.test(await yp.innerText('#o')) && /line 6/.test(await yp.innerText('#o')), 'yaml: Kubernetes Deployment schema error with line number');
+  ok((await yp.innerText('#o')).split('Schema check:').length === 2, 'yaml: schema result appears once even when the schema file loads while typing');
   ok(/Not checked \(no bundled schema for this kind\): Secret/.test(await yp.innerText('#o')), 'yaml: Kubernetes unsupported kind is listed as not checked');
   ok(yReq.every(l => l.startsWith('GET ' + base)), 'yaml: Kubernetes schema files are same-origin requests only');
   await yp.fill('#i', 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: c\ndata:\n  k: v\n');
