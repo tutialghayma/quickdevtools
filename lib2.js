@@ -48,10 +48,11 @@
   function timerSpec(o) {
     const pad = (n) => String(n).padStart(2, '0');
     const hhmm = (t) => { const m = String(t).match(/^(\d{1,2}):(\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return null; return pad(+m[1]) + ':' + m[2] + ':00'; };
-    let cal;
+    let cal; const warnings = [];
     if (o.kind === 'everyMinutes') {
       const n = Number(o.n); if (!Number.isInteger(n) || n < 1 || n > 59) return { error: 'Minutes must be 1 to 59' };
       cal = '*:0/' + n;
+      if (60 % n) warnings.push('Every ' + n + ' minutes does not divide an hour evenly. systemd restarts the count at each full hour, so the gap before :00 is shorter. For an exact interval use OnUnitActiveSec=' + n + 'min in the timer instead.');
     } else if (o.kind === 'hourly') cal = 'hourly';
     else if (o.kind === 'daily') { const t = hhmm(o.time); if (!t) return { error: 'Time must look like 02:30' }; cal = '*-*-* ' + t; }
     else if (o.kind === 'weekly') {
@@ -63,6 +64,7 @@
       const d = Number(o.day); if (!Number.isInteger(d) || d < 1 || d > 31) return { error: 'Day must be 1 to 31' };
       const t = hhmm(o.time); if (!t) return { error: 'Time must look like 02:30' };
       cal = '*-*-' + pad(d) + ' ' + t;
+      if (d > 28) warnings.push('Day ' + d + ' does not exist in every month (February, and some months for 31). systemd skips those months.');
     } else return { error: 'Unknown schedule kind' };
     const name = String(o.name || 'myjob').trim();
     if (!/^[a-zA-Z0-9_.@-]+$/.test(name)) return { error: 'Name may use letters, digits and _ . @ -' };
@@ -71,7 +73,7 @@
     const persistent = o.persistent !== false;
     const service = '[Unit]\nDescription=' + name + '\n\n[Service]\nType=oneshot\nExecStart=' + cmd + '\n';
     const timer = '[Unit]\nDescription=Run ' + name + ' on a schedule\n\n[Timer]\nOnCalendar=' + cal + '\n' + (persistent ? 'Persistent=true\n' : '') + '\n[Install]\nWantedBy=timers.target\n';
-    return { onCalendar: cal, service, timer, name, enable: 'sudo systemctl daemon-reload && sudo systemctl enable --now ' + name + '.timer' };
+    return { onCalendar: cal, warnings, service, timer, name, enable: 'sudo systemctl daemon-reload && sudo systemctl enable --now ' + name + '.timer' };
   }
   const BIN = { Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4, Pi: 1024 ** 5, Ei: 1024 ** 6 };
   const DEC = { k: 1e3, M: 1e6, G: 1e9, T: 1e12, P: 1e15, E: 1e18 };

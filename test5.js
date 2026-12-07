@@ -25,3 +25,10 @@ test('Kubernetes memory quantities', () => {
   assert.ok(D.parseMem('500m').warning);
   for (const q of ['-1', 'abc', '1x']) assert.ok(D.parseMem(q).error, q);
 });
+
+test('systemd timer: warns for intervals that do not divide an hour and for day 29-31', () => {
+  const base = { name: 'x', command: '/bin/true' };
+  assert.ok(D.timerSpec({ ...base, kind: 'everyMinutes', n: 7 }).warnings.length === 1);
+  assert.deepStrictEqual(D.timerSpec({ ...base, kind: 'everyMinutes', n: 15 }).warnings, []);
+  assert.ok(D.timerSpec({ ...base, kind: 'monthly', day: 31, time: '01:00' }).warnings.length === 1);
+});
