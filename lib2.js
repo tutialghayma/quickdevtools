@@ -19,15 +19,16 @@
     if (!/^[0-7]{3,4}$/.test(String(current))) return { error: 'Current mode must be 3 or 4 octal digits' };
     let mode = parseInt(current, 8);
     for (const c of String(expr).trim().split(',')) {
-      const m = c.match(/^([ugoa]*)([-+=])([rwxXst]*)$/);
+      const m = c.match(/^([ugoa]*)([-+=])([rwxXst]*|[ugo])$/);
       if (!m) return { error: 'Cannot read "' + c + '". Use forms like u+x, go-w, a=rx' };
       let who = m[1] || 'a'; if (who.includes('a')) who = 'ugo';
       let bits = 0, special = 0;
-      for (const ch of m[3]) {
+      if (/^[ugo]$/.test(m[3])) bits = (mode >> ({ u: 6, g: 3, o: 0 }[m[3]])) & 7;
+      else for (const ch of m[3]) {
         if (ch === 'r') bits |= 4; else if (ch === 'w') bits |= 2; else if (ch === 'x') bits |= 1;
         else if (ch === 'X') { if (mode & 0o111) bits |= 1; }
         else if (ch === 's') { if (who.includes('u')) special |= 0o4000; if (who.includes('g')) special |= 0o2000; }
-        else if (ch === 't') special |= 0o1000;
+        else if (ch === 't') { if (who.includes('o')) special |= 0o1000; }
       }
       let mask = 0, val = 0;
       if (who.includes('u')) { mask |= 0o700; val |= bits << 6; }
@@ -35,7 +36,11 @@
       if (who.includes('o')) { mask |= 0o007; val |= bits; }
       if (m[2] === '+') mode |= val | special;
       else if (m[2] === '-') mode &= ~(val | special);
-      else { mode = (mode & ~mask) | val; if (special) mode |= special; }
+      else {
+        // GNU chmod: '=' also clears setuid (u), setgid (g) and sticky (o) for the classes it names
+        let clr = mask; if (who.includes('u')) clr |= 0o4000; if (who.includes('g')) clr |= 0o2000; if (who.includes('o')) clr |= 0o1000;
+        mode = (mode & ~clr) | val | special;
+      }
     }
     return { octal: mode.toString(8).padStart(mode > 0o777 ? 4 : 3, '0') };
   }
@@ -72,18 +77,21 @@
   const DEC = { k: 1e3, M: 1e6, G: 1e9, T: 1e12, P: 1e15, E: 1e18 };
   function parseCpu(s) {
     s = String(s).trim();
-    let m = s.match(/^(\d+)m$/); if (m) return { milli: Number(m[1]) };
-    m = s.match(/^(\d+(?:\.\d+)?)$/); if (m) { const v = Math.round(parseFloat(m[1]) * 1000); if (v < 1) return { error: 'CPU below 1m is not allowed' }; return { milli: v }; }
-    return { error: 'CPU must look like 500m, 0.5 or 2' };
+    // Kubernetes quantity: decimal number with m, u, n, k, M, G, T, P, E or an exponent. Fractions of a millicore round up.
+    const m = s.match(/^(\d+\.?\d*|\.\d+)(?:([munkMGTPE])|[eE](\d+))?$/);
+    if (!m) return { error: 'CPU must look like 500m, 0.5 or 2' };
+    const SUF = { m: 1e-3, u: 1e-6, n: 1e-9, k: 1e3, M: 1e6, G: 1e9, T: 1e12, P: 1e15, E: 1e18 };
+    const cores = parseFloat(m[1]) * (m[2] ? SUF[m[2]] : m[3] ? Math.pow(10, Number(m[3])) : 1);
+    return { milli: Math.ceil(+(cores * 1e3).toFixed(6)) };
   }
   function parseMem(s) {
     s = String(s).trim();
-    let m = s.match(/^(\d+(?:\.\d+)?)(Ki|Mi|Gi|Ti|Pi|Ei)$/); if (m) return { bytes: Math.round(parseFloat(m[1]) * BIN[m[2]]) };
-    m = s.match(/^(\d+(?:\.\d+)?)([kMGTPE])$/); if (m) return { bytes: Math.round(parseFloat(m[1]) * DEC[m[2]]) };
-    m = s.match(/^(\d+)m$/); if (m) return { bytes: Number(m[1]) / 1000, warning: '"m" on memory means milli-bytes (1000m = 1 byte). You probably meant Mi.' };
-    m = s.match(/^(\d+(?:\.\d+)?)[eE](\d+)$/); if (m) return { bytes: parseFloat(m[1]) * Math.pow(10, Number(m[2])) };
-    m = s.match(/^(\d+)$/); if (m) return { bytes: Number(m[1]) };
-    return { error: 'Memory must look like 512Mi, 1Gi, 500M or a byte count' };
+    const m = s.match(/^(\d+\.?\d*|\.\d+)(Ki|Mi|Gi|Ti|Pi|Ei|[kMGTPE]|m|[eE]\d+)?$/);
+    if (!m) return { error: 'Memory must look like 512Mi, 1Gi, 500M or a byte count' };
+    const n = parseFloat(m[1]), u = m[2];
+    if (u === 'm') return { bytes: Math.ceil(n / 1000), warning: '"m" on memory means milli-bytes (1000m = 1 byte). You probably meant Mi.' };
+    const mult = !u ? 1 : BIN[u] || DEC[u] || Math.pow(10, Number(u.slice(1)));
+    return { bytes: Math.ceil(+(n * mult).toPrecision(15)) };
   }
   function fmtMem(b) {
     for (const u of ['Ei', 'Pi', 'Ti', 'Gi', 'Mi', 'Ki']) if (b >= BIN[u] && b % BIN[u] === 0) return (b / BIN[u]) + u;
