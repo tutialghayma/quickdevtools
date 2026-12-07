@@ -174,4 +174,51 @@ export function diffLines(a, b, context) {
   return out.join('\n');
 }
 
-export const api = { analyze, toJSON, repair, diffLines, LIMITS, yamlVersion: YAML ? 'yaml' : '' };
+
+function unescPtr(p) { return p.replace(/~1/g, '/').replace(/~0/g, '~'); }
+
+function locate(doc, lc, e) {
+  const parts = e.instancePath ? e.instancePath.split('/').slice(1).map(unescPtr) : [];
+  try {
+    const extra = e.params && (e.params.additionalProperty !== undefined ? e.params.additionalProperty : e.params.unevaluatedProperty);
+    if ((e.keyword === 'additionalProperties' || e.keyword === 'unevaluatedProperties') && extra !== undefined) {
+      const m = parts.length ? doc.getIn(parts, true) : doc.contents;
+      if (m && m.items) { const pr = m.items.find(x => x.key && String(x.key.value !== undefined ? x.key.value : x.key) === String(extra)); if (pr && pr.key && pr.key.range) return pos(lc, pr.key.range[0]); }
+    }
+    let node = parts.length ? doc.getIn(parts, true) : doc.contents;
+    let i = parts.length;
+    while (!(node && node.range) && i > 0) { i--; node = i ? doc.getIn(parts.slice(0, i), true) : doc.contents; }
+    if (node && node.range) return pos(lc, node.range[0]);
+  } catch (err) { /* fall through */ }
+  return { line: 0, col: 0 };
+}
+
+function describe(e) {
+  let m = e.message || 'is invalid';
+  if (e.keyword === 'additionalProperties' && e.params) m = 'has an unknown property "' + e.params.additionalProperty + '"';
+  else if (e.keyword === 'unevaluatedProperties' && e.params) m = 'has an unknown property "' + e.params.unevaluatedProperty + '"';
+  else if (e.keyword === 'enum' && e.params && e.params.allowedValues) m = 'must be one of: ' + e.params.allowedValues.slice(0, 12).map(v => JSON.stringify(v)).join(', ');
+  else if (e.keyword === 'type' && e.params) m = 'must be ' + e.params.type;
+  return (e.instancePath || '(top level)') + ' ' + m;
+}
+
+// validate is an Ajv standalone function from vendor/schemas/<mode>.js. Returns schema errors with line and column.
+export function schemaCheck(text, validate) {
+  const a = analyze(text);
+  if (a.error) return { error: a.error.message };
+  if (!a.ok) return { error: 'Fix the YAML syntax errors first (' + a.errors.length + ').' };
+  const { docs, lc } = parseAll(text);
+  const errors = []; let total = 0;
+  docs.forEach((d, di) => {
+    let data; try { data = d.toJS({ maxAliasCount: LIMITS.maxAlias }); } catch (e) { return; }
+    let ok; try { ok = validate(data); } catch (e) { errors.push({ line: 0, col: 0, doc: di + 1, path: '', keyword: 'internal', message: 'The schema validator failed: ' + String(e && e.message || e) }); return; }
+    if (ok) return;
+    const errs = validate.errors || []; total += errs.length;
+    const alt = e => /\/(oneOf|anyOf)\//.test(e.schemaPath || '');
+    const sorted = errs.filter(e => !alt(e)).concat(errs.filter(alt));
+    sorted.slice(0, 30).forEach(e => { const p = locate(d, lc, e); errors.push({ line: p.line, col: p.col, doc: di + 1, path: e.instancePath, keyword: e.keyword, alternative: alt(e), message: describe(e) + (alt(e) ? ' (one of several allowed forms)' : '') }); });
+  });
+  return { ok: total === 0 && errors.length === 0, errors, total };
+}
+
+export const api = { analyze, toJSON, repair, diffLines, schemaCheck, LIMITS, yamlVersion: YAML ? 'yaml' : '' };
