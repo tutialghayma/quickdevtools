@@ -102,13 +102,26 @@
     if (!min || !hr || !dom || !mon || !dow) return { error: 'Invalid value in one of the fields' };
     return { min, hr, dom, mon, dow, domStar: f[2].startsWith('*'), dowStar: f[4].startsWith('*') };
   }
-  // next run times in UTC, standard cron: if both dom and dow restricted, either matches
-  function nextRuns(expr, fromMs, count) {
+  // Offset (ms) of an IANA time zone at an instant: local wall clock minus UTC.
+  function tzOffsetMs(ms, tz) {
+    const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    const p = {}; for (const x of f.formatToParts(new Date(ms))) p[x.type] = Number(x.value);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+  }
+  function offLabel(o) { const a = Math.abs(o) / 60000; return (o < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0'); }
+  // next run times, standard (Vixie/POSIX) cron: if both dom and dow are restricted, either matches.
+  // Without tz the schedule is read in UTC. With an IANA tz the fields are matched against that zone's wall clock:
+  // a wall time that does not exist (DST gap) is reported as skipped, and one that happens twice (DST overlap) is listed once, at its first occurrence.
+  function nextRuns(expr, fromMs, count, tz) {
     const c = parseCron(expr);
     if (c.error) return c;
+    const useTz = tz && tz !== 'UTC';
+    if (useTz) { try { tzOffsetMs(fromMs, tz); } catch (e) { return { error: 'Unknown time zone' }; } }
     const runs = [];
-    let t = Math.floor(fromMs / 60000) * 60000 + 60000;
-    const limit = t + 5 * 366 * 86400000;
+    const startWall = fromMs + (useTz ? tzOffsetMs(fromMs, tz) : 0);
+    let t = Math.floor(startWall / 60000) * 60000 + 60000;
+    const limit = t + 30 * 366 * 86400000; // search horizon: 30 years (covers 29 Feb on a given weekday)
+    const fmt = (w) => new Date(w).toISOString().replace('T', ' ').slice(0, 16);
     while (runs.length < count && t < limit) {
       const d = new Date(t);
       if (!c.mon.has(d.getUTCMonth() + 1)) { t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); continue; }
@@ -117,7 +130,15 @@
       if (!dayOk) { t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); continue; }
       if (!c.hr.has(d.getUTCHours())) { t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours() + 1); continue; }
       if (!c.min.has(d.getUTCMinutes())) { t += 60000; continue; }
-      runs.push(new Date(t).toISOString().replace('T', ' ').slice(0, 16) + ' UTC');
+      if (!useTz) runs.push(fmt(t) + ' UTC');
+      else {
+        // instants whose local wall time equals t: try the offsets in force around that day
+        const offs = new Set([tzOffsetMs(t - 86400000, tz), tzOffsetMs(t + 86400000, tz)]);
+        const hits = [...offs].map((o) => t - o).filter((i) => i > fromMs - 1 && i + tzOffsetMs(i, tz) === t).sort((x, y) => x - y);
+        const all = [...offs].map((o) => t - o).filter((i) => i + tzOffsetMs(i, tz) === t);
+        if (all.length === 0) runs.push(fmt(t) + ' skipped (this local time does not exist: DST gap)');
+        else if (hits.length) runs.push(fmt(t) + ' ' + offLabel(t - hits[0]) + (all.length > 1 ? ' (happens twice: DST overlap, first occurrence)' : ''));
+      }
       t += 60000;
     }
     return { runs };
