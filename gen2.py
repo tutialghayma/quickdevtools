@@ -12,7 +12,7 @@ CSS = """
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}
 a{color:var(--ac)}header{background:var(--card);border-bottom:1px solid var(--bd)}
 .w{max-width:960px;margin:0 auto;padding:0 16px}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px}
 .logo{font-weight:800;font-size:1.15rem;text-decoration:none;color:var(--fg)}.logo b{color:var(--ac)}
 nav{display:flex;flex-wrap:wrap;gap:4px 14px;flex:1}nav a{color:var(--mut);text-decoration:none;font-size:.92rem;padding:4px 0}nav a:hover,nav a[aria-current]{color:var(--ac)}
 .ctl{display:flex;gap:8px}.ctl button,.ctl a{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:5px 10px;font-size:.85rem;cursor:pointer;text-decoration:none}
@@ -303,6 +303,7 @@ for lang in ('en', 'ar'):
     home(lang); urls.append(path(None, lang))
     for t in TOOLS: tool_page(t, lang); urls.append(path(t, lang))
     for p in PAGES: policy(p, lang); urls.append(path(p, lang))
+open('site/404.html', 'w').write(html_doc('en', None, 'Page not found', 'This page does not exist.', '<h1>Page not found</h1><p class="lead">This page does not exist. Go to the <a href="/">home page</a> or the <a href="/ar/">Arabic home page</a>.</p>').replace('<head>', '<head><meta name="robots" content="noindex">', 1))
 open('site/robots.txt', 'w').write("User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % BASE)
 def alt(u):
     slug = u.strip('/').replace('ar/', '', 1) if u.startswith('/ar') else u.strip('/')
