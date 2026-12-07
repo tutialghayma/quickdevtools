@@ -12,6 +12,7 @@ CSS = """
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}
 a{color:var(--ac)}header{background:var(--card);border-bottom:1px solid var(--bd)}
 .w{max-width:960px;margin:0 auto;padding:0 16px}
+.f3{flex:3 1 260px}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px}
 .logo{font-weight:800;font-size:1.15rem;text-decoration:none;color:var(--fg)}.logo b{color:var(--ac)}
 nav{display:flex;flex-wrap:wrap;gap:4px 14px;flex:1}nav a{color:var(--mut);text-decoration:none;font-size:.92rem;padding:4px 0}nav a:hover,nav a[aria-current]{color:var(--ac)}
@@ -109,17 +110,17 @@ $('b').onclick=go;$('i').oninput=go;$('p').oninput=go;go();""",
 TOOL['chmod'] = {
  'en': dict(name='chmod calculator', title='chmod Calculator: octal, symbolic and ready-to-copy commands', desc='Free chmod calculator. Tick permissions or type octal (755) or symbolic (u+rwx,g-w) modes. Get chmod, recursive and find commands. Handles setuid, setgid and sticky.',
    form='''<div class="card"><table class="pm"><tr><th></th><th>Read (4)</th><th>Write (2)</th><th>Execute (1)</th></tr>
-<tr><th>Owner</th><td><input type="checkbox" id="u4"></td><td><input type="checkbox" id="u2"></td><td><input type="checkbox" id="u1"></td></tr>
-<tr><th>Group</th><td><input type="checkbox" id="g4"></td><td><input type="checkbox" id="g2"></td><td><input type="checkbox" id="g1"></td></tr>
-<tr><th>Other</th><td><input type="checkbox" id="o4"></td><td><input type="checkbox" id="o2"></td><td><input type="checkbox" id="o1"></td></tr>
+<tr><th>Owner</th><td><input type="checkbox" id="u4" aria-label="Owner - Read"></td><td><input type="checkbox" id="u2" aria-label="Owner - Write"></td><td><input type="checkbox" id="u1" aria-label="Owner - Execute"></td></tr>
+<tr><th>Group</th><td><input type="checkbox" id="g4" aria-label="Group - Read"></td><td><input type="checkbox" id="g2" aria-label="Group - Write"></td><td><input type="checkbox" id="g1" aria-label="Group - Execute"></td></tr>
+<tr><th>Other</th><td><input type="checkbox" id="o4" aria-label="Other - Read"></td><td><input type="checkbox" id="o2" aria-label="Other - Write"></td><td><input type="checkbox" id="o1" aria-label="Other - Execute"></td></tr>
 <tr><th>Special</th><td><label><input type="checkbox" id="s4"> setuid</label></td><td><label><input type="checkbox" id="s2"> setgid</label></td><td><label><input type="checkbox" id="s1"> sticky</label></td></tr></table></div>
 <div class="row"><div>''' + field('i', 'Octal', '755', extra='inputmode="numeric" maxlength="4"') + '</div><div>' + field('s', 'Symbolic (ls -l)', 'rwxr-xr-x') + '</div></div>' + chips('i', ['644', '755', '600', '700', '640', '750', '664', '400', '1777', '2775', '4755']) + field('x', 'Change with symbolic clauses (like chmod): u+x,go-w', '') + '<div id="o"></div>',
    body='<h2>Common modes</h2><table><tr><th>644</th><td>rw-r--r--</td><td>regular files</td></tr><tr><th>755</th><td>rwxr-xr-x</td><td>scripts, directories</td></tr><tr><th>600</th><td>rw-------</td><td>private files, SSH private keys (ssh refuses keys readable by others)</td></tr><tr><th>700</th><td>rwx------</td><td>~/.ssh directory</td></tr><tr><th>1777</th><td>rwxrwxrwt</td><td>/tmp (sticky bit)</td></tr><tr><th>2775</th><td>rwxrwsr-x</td><td>shared project directory (setgid keeps the group)</td></tr></table><h2>Avoid chmod -R 777</h2><p>It gives everyone write access and makes files executable. Set directories and files separately with <code>find</code>, as the commands above do. For shared folders use group ownership with setgid (2775) instead.</p><h2>Symbolic clauses</h2><p>Type clauses such as <code>u+x</code>, <code>go-w</code> or <code>a=rx</code> in the last box to see the resulting mode. The result is checked against GNU chmod in our tests. See also the <a href="/umask/">umask calculator</a>.</p>'),
  'ar': dict(name='حاسبة chmod', title='حاسبة chmod: ثماني ورمزي وأوامر جاهزة للنسخ', desc='حاسبة chmod مجانية. اختر الصلاحيات أو اكتب وضعا ثمانيا (755) أو رمزيا (u+rwx,g-w) واحصل على أوامر chmod وfind. تدعم setuid وsetgid وsticky.',
    form='''<div class="card"><table class="pm"><tr><th></th><th>قراءة (4)</th><th>كتابة (2)</th><th>تنفيذ (1)</th></tr>
-<tr><th>المالك</th><td><input type="checkbox" id="u4"></td><td><input type="checkbox" id="u2"></td><td><input type="checkbox" id="u1"></td></tr>
-<tr><th>المجموعة</th><td><input type="checkbox" id="g4"></td><td><input type="checkbox" id="g2"></td><td><input type="checkbox" id="g1"></td></tr>
-<tr><th>الآخرون</th><td><input type="checkbox" id="o4"></td><td><input type="checkbox" id="o2"></td><td><input type="checkbox" id="o1"></td></tr>
+<tr><th>المالك</th><td><input type="checkbox" id="u4" aria-label="المالك - قراءة"></td><td><input type="checkbox" id="u2" aria-label="المالك - كتابة"></td><td><input type="checkbox" id="u1" aria-label="المالك - تنفيذ"></td></tr>
+<tr><th>المجموعة</th><td><input type="checkbox" id="g4" aria-label="المجموعة - قراءة"></td><td><input type="checkbox" id="g2" aria-label="المجموعة - كتابة"></td><td><input type="checkbox" id="g1" aria-label="المجموعة - تنفيذ"></td></tr>
+<tr><th>الآخرون</th><td><input type="checkbox" id="o4" aria-label="الآخرون - قراءة"></td><td><input type="checkbox" id="o2" aria-label="الآخرون - كتابة"></td><td><input type="checkbox" id="o1" aria-label="الآخرون - تنفيذ"></td></tr>
 <tr><th>خاص</th><td><label><input type="checkbox" id="s4"> setuid</label></td><td><label><input type="checkbox" id="s2"> setgid</label></td><td><label><input type="checkbox" id="s1"> sticky</label></td></tr></table></div>
 <div class="row"><div>''' + field('i', 'ثماني', '755', extra='inputmode="numeric" maxlength="4"') + '</div><div>' + field('s', 'رمزي (ls -l)', 'rwxr-xr-x') + '</div></div>' + chips('i', ['644', '755', '600', '700', '640', '750', '664', '400', '1777', '2775', '4755']) + field('x', 'عدّل بعبارات رمزية مثل chmod: u+x,go-w', '') + '<div id="o"></div>',
    body='<h2>أوضاع شائعة</h2><table><tr><th>644</th><td>rw-r--r--</td><td>ملفات عادية</td></tr><tr><th>755</th><td>rwxr-xr-x</td><td>سكربتات ومجلدات</td></tr><tr><th>600</th><td>rw-------</td><td>ملفات خاصة ومفاتيح SSH الخاصة (ssh يرفض مفتاحا يقرأه غير مالكه)</td></tr><tr><th>700</th><td>rwx------</td><td>مجلد ~/.ssh</td></tr><tr><th>1777</th><td>rwxrwxrwt</td><td>مجلد /tmp (بت sticky)</td></tr><tr><th>2775</th><td>rwxrwsr-x</td><td>مجلد مشروع مشترك (setgid يحافظ على المجموعة)</td></tr></table><h2>تجنب chmod -R 777</h2><p>يعطي الجميع صلاحية الكتابة ويجعل كل الملفات قابلة للتنفيذ. اضبط المجلدات والملفات كلا على حدة بأمر <code>find</code> كما في الأوامر أعلاه. للمجلدات المشتركة استخدم ملكية المجموعة مع setgid (2775).</p><h2>العبارات الرمزية</h2><p>اكتب عبارات مثل <code>u+x</code> أو <code>go-w</code> أو <code>a=rx</code> في الخانة الأخيرة لترى الوضع الناتج. تم اختبار النتيجة مقابل chmod الحقيقي. راجع أيضا <a href="/ar/umask/">حاسبة umask</a>.</p>'),
@@ -188,14 +189,14 @@ o.innerHTML=h+box('YAML',r.yaml,'c1')}
 }
 TOOL['regex'] = {
  'en': dict(name='Regex tester', title='Regex Tester: test JavaScript regular expressions with groups', desc='Test JavaScript regular expressions live. See matches, indexes, capture groups and named groups. Runs locally in your browser, your text is never sent anywhere.',
-   form='<div class="row"><div style="flex:3 1 260px">' + field('p', 'Pattern (without slashes)', '(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})') + '</div><div>' + field('f', 'Flags', 'g') + '</div></div><div class="chips"><button type="button" id="p1">IPv4</button><button type="button" id="p2">Date YYYY-MM-DD</button><button type="button" id="p3">Named groups</button></div>' + field('t', 'Text', '10.0.0.1 and 192.168.1.254 are private addresses.', 'textarea') + '<div id="o"></div>',
+   form='<div class="row"><div class="f3">' + field('p', 'Pattern (without slashes)', '(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})') + '</div><div>' + field('f', 'Flags', 'g') + '</div></div><div class="chips"><button type="button" id="p1">IPv4</button><button type="button" id="p2">Date YYYY-MM-DD</button><button type="button" id="p3">Named groups</button></div>' + field('t', 'Text', '10.0.0.1 and 192.168.1.254 are private addresses.', 'textarea') + '<div id="o"></div>',
    body='<h2>Notes</h2><p>This uses your browser\'s JavaScript regular expression engine, so syntax follows JavaScript (ECMAScript), not PCRE or Python. Lookbehind and named groups <code>(?&lt;name&gt;...)</code> work in current browsers. Flags: <code>g</code> all matches, <code>i</code> ignore case, <code>m</code> multiline, <code>s</code> dot matches newline, <code>u</code> unicode, <code>y</code> sticky, <code>d</code> indices.</p><h2>Performance</h2><p>Patterns with nested repeats such as <code>(a+)+$</code> can take exponential time on some input. If a page seems stuck, simplify the pattern. Up to 200 matches are shown.</p><p>Your pattern and text never leave your device.</p>'),
  'ar': dict(name='اختبار Regex', title='اختبار Regex: جرّب التعبيرات النمطية JavaScript مع المجموعات', desc='اختبر التعبيرات النمطية في JavaScript مباشرة. شاهد التطابقات والمواضع والمجموعات المسماة. تعمل محليا في متصفحك ولا يُرسل نصك لأي مكان.',
-   form='<div class="row"><div style="flex:3 1 260px">' + field('p', 'النمط (بدون شرطات مائلة)', '(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})') + '</div><div>' + field('f', 'الأعلام', 'g') + '</div></div><div class="chips"><button type="button" id="p1">IPv4</button><button type="button" id="p2">تاريخ YYYY-MM-DD</button><button type="button" id="p3">مجموعات مسماة</button></div>' + field('t', 'النص', '10.0.0.1 and 192.168.1.254 are private addresses.', 'textarea') + '<div id="o"></div>',
+   form='<div class="row"><div class="f3">' + field('p', 'النمط (بدون شرطات مائلة)', '(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})') + '</div><div>' + field('f', 'الأعلام', 'g') + '</div></div><div class="chips"><button type="button" id="p1">IPv4</button><button type="button" id="p2">تاريخ YYYY-MM-DD</button><button type="button" id="p3">مجموعات مسماة</button></div>' + field('t', 'النص', '10.0.0.1 and 192.168.1.254 are private addresses.', 'textarea') + '<div id="o"></div>',
    body='<h2>ملاحظات</h2><p>تستخدم الأداة محرك التعبيرات النمطية في متصفحك، فالصيغة هي JavaScript (ECMAScript) وليست PCRE أو Python. المجموعات المسماة <code>(?&lt;name&gt;...)</code> والنظر للخلف تعمل في المتصفحات الحديثة. الأعلام: <code>g</code> كل التطابقات، <code>i</code> تجاهل الحالة، <code>m</code> متعدد الأسطر، <code>s</code> النقطة تطابق السطر الجديد، <code>u</code> يونيكود، <code>y</code> لاصق، <code>d</code> المواضع.</p><h2>الأداء</h2><p>الأنماط ذات التكرار المتداخل مثل <code>(a+)+$</code> قد تستغرق وقتا أسيا على بعض المدخلات. إذا بدت الصفحة عالقة بسّط النمط. تُعرض حتى 200 مطابقة.</p><p>النمط والنص لا يغادران جهازك.</p>'),
- 'js': """function go(){var o=$('o'),r=DT2.regexTest($('p').value,$('f').value,$('t').value,200);if(r.error)return err(o,r.error);
+ 'js': """var W=null,tm=null,seq=0;function go(){var o=$('o'),id=++seq;if(W)W.terminate();clearTimeout(tm);W=new Worker('/regex-worker.js');tm=setTimeout(function(){if(id!==seq)return;W.terminate();W=null;err(o,T('Stopped: the pattern took longer than 1 second (possible catastrophic backtracking).','تم الإيقاف: استغرق النمط أكثر من ثانية (احتمال تراجع كارثي).'))},1000);W.onmessage=function(e){if(id!==seq)return;clearTimeout(tm);render(e.data)};W.postMessage([$('p').value,$('f').value,$('t').value,200]);function render(r){if(r.error)return err(o,r.error);
 var h='<p><b>'+r.count+'</b> '+T('match'+(r.count===1?'':'es'),'تطابق')+(r.truncated?T(' (first 200)',' (أول 200)'):'')+'</p>';
-if(r.count)h+='<table><tr><th>#</th><th>'+T('Index','الموضع')+'</th><th>'+T('Match','التطابق')+'</th><th>'+T('Groups','المجموعات')+'</th></tr>'+r.matches.map(function(m,i){var g=m.groups.map(function(x,j){return (j+1)+': '+esc(x===undefined?'undefined':x)}).join('<br>');if(m.named)g+=(g?'<br>':'')+esc(JSON.stringify(m.named));return '<tr><td>'+(i+1)+'</td><td>'+m.index+'</td><td><code>'+esc(m.match)+'</code></td><td>'+g+'</td></tr>'}).join('')+'</table>';o.innerHTML=h}
+if(r.count)h+='<table><tr><th>#</th><th>'+T('Index','الموضع')+'</th><th>'+T('Match','التطابق')+'</th><th>'+T('Groups','المجموعات')+'</th></tr>'+r.matches.map(function(m,i){var g=m.groups.map(function(x,j){return (j+1)+': '+esc(x===undefined?'undefined':x)}).join('<br>');if(m.named)g+=(g?'<br>':'')+esc(JSON.stringify(m.named));return '<tr><td>'+(i+1)+'</td><td>'+m.index+'</td><td><code>'+esc(m.match)+'</code></td><td>'+g+'</td></tr>'}).join('')+'</table>';o.innerHTML=h}}
 ['p','f','t'].forEach(function(i){$(i).oninput=go});
 $('p1').onclick=function(){$('p').value='\\\\b(?:\\\\d{1,3}\\\\.){3}\\\\d{1,3}\\\\b';go()};$('p2').onclick=function(){$('p').value='(\\\\d{4})-(\\\\d{2})-(\\\\d{2})';$('t').value='Released 2026-12-07, fixed 2027-01-15.';go()};
 $('p3').onclick=function(){$('p').value='(?<key>\\\\w+)=(?<val>[^&]+)';$('t').value='a=1&b=two&c=3';go()};go();""",
@@ -253,7 +254,11 @@ def footer(lang):
     return '<footer><div class="w"><p>%s</p><p><a href="%s">%s</a><a href="%s">%s</a><a href="%s">%s</a><a href="%s" rel="noopener">GitHub</a></p></div></footer>' % (
         l['foot'], path('privacy', lang), l['privacy'], path('about', lang), l['about'], path('contact', lang), l['contact'], REPO)
 
-def html_doc(lang, slug, title, desc, body, script='', jsfiles=''):
+def html_doc(lang, slug, title, desc, body, script='', jsfiles='', asset=None):
+    asset = asset or ('%s-%s' % (lang, slug or 'home'))
+    os.makedirs('site/assets', exist_ok=True)
+    open('site/assets/app.css', 'w').write(CSS); open('site/assets/theme.js', 'w').write(THEME_JS)
+    open('site/assets/%s.js' % asset, 'w').write(COMMON_JS + script)
     other = 'ar' if lang == 'en' else 'en'
     hre = ''.join('<link rel="alternate" hreflang="%s" href="%s%s">' % (x, BASE, path(slug, x)) for x in ('en', 'ar')) + '<link rel="alternate" hreflang="x-default" href="%s%s">' % (BASE, path(slug, 'en'))
     gsc = '<meta name="google-site-verification" content="%s">' % GSC if GSC else ''
@@ -261,7 +266,7 @@ def html_doc(lang, slug, title, desc, body, script='', jsfiles=''):
     return f'''<!doctype html><html lang="{lang}" dir="{'rtl' if lang=='ar' else 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{gsc}
 <title>{full_title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{BASE}{path(slug, lang)}">{hre}
 <meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:type" content="website"><meta property="og:locale" content="{'ar_AR' if lang=='ar' else 'en_US'}">
-<meta name="color-scheme" content="light dark"><script>{THEME_JS}</script><style>{CSS}</style></head><body>{header(lang, slug)}<main><div class="w">{body}</div></main>{footer(lang)}{jsfiles}<script>{COMMON_JS}{script}</script></body></html>'''
+<meta name="color-scheme" content="light dark"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b6bcb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E%26gt;_%3C/text%3E%3C/svg%3E"><script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/app.css"></head><body>{header(lang, slug)}<main><div class="w">{body}</div></main>{footer(lang)}{jsfiles}<script src="/assets/{asset}.js"></script></body></html>'''
 
 def write(slug, lang, content):
     d = 'site' + path(slug, lang); os.makedirs(d, exist_ok=True); open(d + 'index.html', 'w', encoding='utf-8').write(content)
@@ -297,18 +302,18 @@ def policy(slug, lang):
     write(slug, lang, html_doc(lang, slug, t, desc, '<h1>%s</h1><div class="card">%s</div>' % (t, b)))
 
 shutil.rmtree('site', ignore_errors=True); os.makedirs('site')
-shutil.copy('lib.js', 'site/lib.js'); shutil.copy('lib2.js', 'site/lib2.js')
+open('site/regex-worker.js','w').write("importScripts('/lib2.js');onmessage=function(e){var a=e.data;postMessage(DT2.regexTest(a[0],a[1],a[2],a[3]))};"); shutil.copy('lib.js', 'site/lib.js'); shutil.copy('lib2.js', 'site/lib2.js')
 urls = []
 for lang in ('en', 'ar'):
     home(lang); urls.append(path(None, lang))
     for t in TOOLS: tool_page(t, lang); urls.append(path(t, lang))
     for p in PAGES: policy(p, lang); urls.append(path(p, lang))
-open('site/404.html', 'w').write(html_doc('en', None, 'Page not found', 'This page does not exist.', '<h1>Page not found</h1><p class="lead">This page does not exist. Go to the <a href="/">home page</a> or the <a href="/ar/">Arabic home page</a>.</p>').replace('<head>', '<head><meta name="robots" content="noindex">', 1))
+open('site/404.html', 'w').write(html_doc('en', None, 'Page not found', 'This page does not exist.', '<h1>Page not found</h1><p class="lead">This page does not exist. Go to the <a href="/">home page</a> or the <a href="/ar/">Arabic home page</a>.</p>', asset='e404').replace('<head>', '<head><meta name="robots" content="noindex">', 1))
 open('site/robots.txt', 'w').write("User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % BASE)
 def alt(u):
     slug = u.strip('/').replace('ar/', '', 1) if u.startswith('/ar') else u.strip('/')
     slug = slug.replace('ar', '', 1) if slug == 'ar' else slug
     return ''.join('<xhtml:link rel="alternate" hreflang="%s" href="%s%s"/>' % (x, BASE, path(slug or None, x)) for x in ('en', 'ar'))
 open('site/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod>%s</url>' % (BASE, u, TODAY, alt(u)) for u in urls) + '</urlset>')
-open('site/_headers', 'w').write("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\n/lib.js\n  Cache-Control: public, max-age=3600\n/lib2.js\n  Cache-Control: public, max-age=3600\n")
+open('site/_headers', 'w').write("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()\n  Cross-Origin-Opener-Policy: same-origin\n  Strict-Transport-Security: max-age=31536000\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\n/lib.js\n  Cache-Control: public, max-age=3600\n/lib2.js\n  Cache-Control: public, max-age=3600\n")
 print(len(urls), 'pages')

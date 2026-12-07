@@ -1,0 +1,65 @@
+// Browser end-to-end checks. Run: node e2e/e2e.js (needs playwright-core, axe-core, and Chrome via CHROME_PATH)
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright-core');
+const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const SITE = path.resolve(__dirname, '..', 'site');
+const hdr = fs.readFileSync(path.join(SITE, '_headers'), 'utf8');
+const csp = (hdr.match(/Content-Security-Policy: (.*)/) || [])[1];
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.xml': 'application/xml', '.txt': 'text/plain' };
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(SITE, p);
+  if (!f.startsWith(SITE) || !fs.existsSync(f)) { r.writeHead(404, { 'Content-Security-Policy': csp }); return r.end('nf'); }
+  r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'text/plain', 'Content-Security-Policy': csp }); r.end(fs.readFileSync(f));
+});
+let pass = 0, fail = 0; const fails = [];
+function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
+(async () => {
+  await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
+  const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const slugs = ['', 'cidr/', 'split/', 'chmod/', 'umask/', 'cron/', 'systemd/', 'k8s/', 'regex/', 'base64/', 'jwt/', 'privacy/', 'about/', 'contact/'];
+  const pages = []; for (const s of slugs) { pages.push('/' + s); pages.push('/ar/' + s); }
+  const axeSummary = [];
+  for (const p of pages) {
+    for (const scheme of ['light', 'dark']) {
+      const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, colorScheme: scheme });
+      const pg = await ctx.newPage(); const errs = [], ext = [];
+      pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); pg.on('pageerror', e => errs.push(e.message));
+      pg.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) ext.push(r.url()); });
+      await pg.goto(base + p, { waitUntil: 'networkidle' });
+      ok(errs.length === 0, p + ' ' + scheme + ' console/page errors: ' + errs.slice(0, 2).join(' | '));
+      ok(ext.length === 0, p + ' external requests: ' + ext);
+      ok(await pg.evaluate(() => document.documentElement.getAttribute('data-theme')) === scheme, p + ' theme follows ' + scheme);
+      ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), p + ' ' + scheme + ' no horizontal overflow at 390px');
+      ok(await pg.evaluate(() => document.documentElement.dir) === (p.startsWith('/ar') ? 'rtl' : 'ltr'), p + ' dir');
+      if (scheme === 'light') {
+        const actx = await b.newContext({ viewport: { width: 390, height: 800 }, bypassCSP: true }); const ap = await actx.newPage();
+        await ap.goto(base + p, { waitUntil: 'networkidle' }); await ap.addScriptTag({ content: axeSrc });
+        const res = await ap.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] }).then(r => r.violations.map(v => v.id + ':' + v.nodes.length)));
+        axeSummary.push(p + ' ' + (res.join(',') || 'clean')); ok(res.length === 0, p + ' axe violations ' + res.join(',')); await actx.close();
+      }
+      await ctx.close();
+    }
+  }
+  // functional: chmod, clipboard, theme toggle, 404
+  const ctx = await b.newContext({ viewport: { width: 1100, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const pg = await ctx.newPage(); await pg.goto(base + '/chmod/', { waitUntil: 'networkidle' });
+  const inputs = await pg.$$('input[type=text],input:not([type])'); await inputs[0].fill('640');
+  const vals = await pg.$$eval('input', els => els.map(e => e.value)); ok(vals.includes('rw-r-----'), 'chmod 640 gives rw-r-----');
+  await inputs[0].fill('999'); await pg.waitForTimeout(100);
+  ok(/octal|digit/i.test(await pg.innerText('body')), 'chmod invalid octal shows an error');
+  await inputs[0].fill('755');
+  const btn = await pg.$('button.cp'); if (btn) { await btn.click(); const clip = await pg.evaluate(() => navigator.clipboard.readText()); ok(/chmod|755|rwx/.test(clip), 'copy button writes to clipboard: ' + clip.slice(0, 30)); } else ok(false, 'copy button present');
+  await pg.click('#theme'); const t1 = await pg.evaluate(() => document.documentElement.getAttribute('data-theme')); await pg.reload(); ok(await pg.evaluate(() => document.documentElement.getAttribute('data-theme')) === t1, 'theme toggle persists after reload');
+  const rp = await ctx.newPage(); await rp.goto(base + '/regex/', { waitUntil: 'networkidle' });
+  await rp.fill('#p', '(a+)+$'); await rp.fill('#f', ''); const t0 = Date.now(); await rp.fill('#t', 'a'.repeat(30) + '!');
+  await rp.waitForFunction(() => /catastrophic/.test(document.getElementById('o').innerText), null, { timeout: 4000 }).catch(() => {});
+  ok(/catastrophic/.test(await rp.innerText('#o')) && Date.now() - t0 < 4000, 'catastrophic regex is stopped by the worker timeout and the page stays responsive');
+  await rp.fill('#p', '(\\d+)-(\\d+)'); await rp.fill('#t', 'x 10-20 y');
+  await rp.waitForFunction(() => /10-20/.test(document.getElementById('o').innerText), null, { timeout: 3000 }).catch(() => {});
+  ok(/10-20/.test(await rp.innerText('#o')), 'normal regex still matches after a timeout');
+  const r404 = await pg.goto(base + '/no-such-page'); ok(r404.status() === 404, '404 status for unknown path');
+  await b.close(); srv.close();
+  console.log('e2e assertions: ' + (pass + fail) + ' passed: ' + pass + ' failed: ' + fail); console.log(axeSummary.filter(s => !/clean$/.test(s)).slice(0, 12).join('\n'));
+  fails.slice(0, 15).forEach(f => console.log('FAIL', f)); process.exit(fail ? 1 : 0);
+})();

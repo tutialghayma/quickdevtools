@@ -1,0 +1,16 @@
+{
+  "name": "quickdevtools",
+  "private": true,
+  "description": "Static site generator and tests for QuickDevTools. No runtime dependencies; dev dependencies are only for tests.",
+  "scripts": {
+    "build": "python3 gen2.py",
+    "test": "node test.js && node test2.js && node --test test3.js",
+    "coverage": "c8 --include=lib.js --include=lib2.js --reporter=text npm test",
+    "e2e": "python3 gen2.py && node e2e/e2e.js"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "c8": "12.0.0",
+    "playwright-core": "1.65.2"
+  }
+}

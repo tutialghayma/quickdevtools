@@ -16,9 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node test.js
-      - run: node test2.js
+      - run: npm install --no-audit --no-fund
+      - name: Unit, cross-check and property tests with coverage
+        run: npx c8 --include=lib.js --include=lib2.js --reporter=text npm test
       - run: python3 gen2.py
+      - name: Browser end-to-end tests (CSP, network, a11y, dark, RTL, mobile, clipboard)
+        run: CHROME_PATH=$(which google-chrome) node e2e/e2e.js
       - uses: actions/upload-artifact@v4
         with:
           name: site
