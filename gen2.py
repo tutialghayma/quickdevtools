@@ -42,6 +42,7 @@ footer{border-top:1px solid var(--bd);background:var(--card);color:var(--mut);fo
 [dir=rtl] .out .cp{right:auto;left:6px}[dir=rtl] .out pre{padding:10px 10px 10px 70px}.card{overflow-x:auto}
 nav{flex-basis:100%;order:3;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding-bottom:4px}.logo{order:1}.ctl{order:2;margin-inline-start:auto}
 @media(max-width:520px){h1{font-size:1.45rem}.top{gap:6px}}
+@media(min-width:900px){main:has(#nm) #o{min-height:440px}}
 """
 
 THEME_JS = "(function(){try{var t=localStorage.getItem('qdt-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}})()"
