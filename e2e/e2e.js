@@ -1,6 +1,6 @@
 // Browser end-to-end checks. Run: node e2e/e2e.js (needs playwright-core, axe-core, and Chrome via CHROME_PATH)
 const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require('playwright-core');
+const pw = require('playwright-core'); const BROWSER = process.env.BROWSER || 'chromium'; const launcher = pw[BROWSER];
 const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SITE = path.resolve(__dirname, '..', 'site');
 const hdr = fs.readFileSync(path.join(SITE, '_headers'), 'utf8');
@@ -16,7 +16,7 @@ let pass = 0, fail = 0; const fails = [];
 function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const b = await launcher.launch(BROWSER === 'chromium' ? { executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] } : {});
   const slugs = ['', 'cidr/', 'split/', 'chmod/', 'umask/', 'cron/', 'systemd/', 'k8s/', 'regex/', 'base64/', 'jwt/', 'privacy/', 'about/', 'contact/'];
   const pages = []; for (const s of slugs) { pages.push('/' + s); pages.push('/ar/' + s); }
   const axeSummary = [];
@@ -42,22 +42,26 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
     }
   }
   // functional: chmod, clipboard, theme toggle, 404
-  const ctx = await b.newContext({ viewport: { width: 1100, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const ctx = await b.newContext({ viewport: { width: 1100, height: 800 }, ...(BROWSER === 'chromium' ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
   const pg = await ctx.newPage(); await pg.goto(base + '/chmod/', { waitUntil: 'networkidle' });
   const inputs = await pg.$$('input[type=text],input:not([type])'); await inputs[0].fill('640');
   const vals = await pg.$$eval('input', els => els.map(e => e.value)); ok(vals.includes('rw-r-----'), 'chmod 640 gives rw-r-----');
   await inputs[0].fill('999'); await pg.waitForTimeout(100);
   ok(/octal|digit/i.test(await pg.innerText('body')), 'chmod invalid octal shows an error');
   await inputs[0].fill('755');
-  const btn = await pg.$('button.cp'); if (btn) { await btn.click(); const clip = await pg.evaluate(() => navigator.clipboard.readText()); ok(/chmod|755|rwx/.test(clip), 'copy button writes to clipboard: ' + clip.slice(0, 30)); } else ok(false, 'copy button present');
+  const btn = await pg.$('button.cp'); if (btn && BROWSER !== 'chromium') { await btn.click(); ok(true, 'copy button clickable without error on ' + BROWSER + ' (clipboard read needs Chromium permissions)'); } else if (btn) { await btn.click(); const clip = await pg.evaluate(() => navigator.clipboard.readText()); ok(/chmod|755|rwx/.test(clip), 'copy button writes to clipboard: ' + clip.slice(0, 30)); } else ok(false, 'copy button present');
   await pg.click('#theme'); const t1 = await pg.evaluate(() => document.documentElement.getAttribute('data-theme')); await pg.reload(); ok(await pg.evaluate(() => document.documentElement.getAttribute('data-theme')) === t1, 'theme toggle persists after reload');
+  const reqLog = []; ctx.on('request', r => reqLog.push(r.method() + ' ' + r.url() + ' ' + (r.postData() || '')));
   const rp = await ctx.newPage(); await rp.goto(base + '/regex/', { waitUntil: 'networkidle' });
+  await rp.evaluate(() => { window.__gaps = 0; let last = performance.now(); setInterval(() => { const n = performance.now(); window.__gaps = Math.max(window.__gaps, n - last); last = n; }, 20); });
   await rp.fill('#p', '(a+)+$'); await rp.fill('#f', ''); const t0 = Date.now(); await rp.fill('#t', 'a'.repeat(30) + '!');
   await rp.waitForFunction(() => /catastrophic/.test(document.getElementById('o').innerText), null, { timeout: 4000 }).catch(() => {});
+  ok(await rp.evaluate(() => window.__gaps) < 400, 'main thread stays responsive while catastrophic regex runs (max event-loop gap ms: ' + await rp.evaluate(() => Math.round(window.__gaps)) + ')');
   ok(/catastrophic/.test(await rp.innerText('#o')) && Date.now() - t0 < 4000, 'catastrophic regex is stopped by the worker timeout and the page stays responsive');
   await rp.fill('#p', '(\\d+)-(\\d+)'); await rp.fill('#t', 'x 10-20 y');
   await rp.waitForFunction(() => /10-20/.test(document.getElementById('o').innerText), null, { timeout: 3000 }).catch(() => {});
   ok(/10-20/.test(await rp.innerText('#o')), 'normal regex still matches after a timeout');
+  ok(reqLog.length > 0 && reqLog.every(l => l.startsWith('GET ') && !/secret|eyJ|aaaa/.test(l)) && reqLog.every(l => !l.split(' ')[1].includes('?')), 'only GET requests for static assets, no query strings or bodies carrying input (' + reqLog.length + ' requests)');
   const r404 = await pg.goto(base + '/no-such-page'); ok(r404.status() === 404, '404 status for unknown path');
   await b.close(); srv.close();
   console.log('e2e assertions: ' + (pass + fail) + ' passed: ' + pass + ' failed: ' + fail); console.log(axeSummary.filter(s => !/clean$/.test(s)).slice(0, 12).join('\n'));
