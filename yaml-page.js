@@ -1,0 +1,28 @@
+var rep=null;
+var SCH={'github-actions':{n:'GitHub Actions workflow',s:'SchemaStore, commit a59b634, 2026-11-19',u:'https://github.com/SchemaStore/schemastore/blob/a59b634656384ee836defa8aab5fe3f0ff3718d5/src/schemas/json/github-workflow.json'},'compose':{n:'Docker Compose',s:'compose-spec, commit 6b3a2a9, 2026-11-17',u:'https://github.com/compose-spec/compose-spec/blob/6b3a2a93e77c30ded1aa8264307e74d1208a6eae/schema/compose-spec.json'}};
+function withSchema(m,cb){if(window.YTSchemas&&YTSchemas[m])return cb();var s=document.createElement('script');s.src='/schemas/'+m+'.js';s.onload=cb;s.onerror=function(){$('o').innerHTML+='<p class="err">'+T('Could not load the schema file.','تعذر تحميل ملف المخطط.')+'</p>'};document.head.appendChild(s)}
+function loc(e){return e.line?T('line ','سطر ')+e.line+(e.col?T(', column ',' عمود ')+e.col:''):''}
+function go(){var o=$('o'),v=$('i').value,r=YT.analyze(v),h='';rep=null;
+if(r.error)h+='<p class="err">'+esc(r.error.message)+'</p>';
+else if(r.ok)h+='<p class="ok">'+T('Valid YAML syntax. Documents: ','صياغة YAML صالحة. عدد المستندات: ')+r.docCount+'</p>';
+else h+='<p class="err">'+T('Not valid YAML. Errors: ','YAML غير صالح. عدد الأخطاء: ')+r.errors.length+'</p>';
+r.errors.slice(0,20).forEach(function(e){h+='<p class="err">'+esc(loc(e))+': '+esc(e.message)+'</p>'});
+r.warnings.slice(0,20).forEach(function(w){h+='<p class="warn">'+esc(loc(w))+': '+esc(w.message)+'</p>'});
+o.innerHTML=h;var m=$('m').value;
+if(m&&r.ok)withSchema(m,function(){if($('i').value!==v||$('m').value!==m)return;var sc=YT.schemaCheck(v,YTSchemas[m]),I=SCH[m],hh='<p><b>'+T('Schema check: ','فحص المخطط: ')+esc(I.n)+'</b> ('+esc(I.s)+')</p>';
+if(sc.error)hh+='<p class="err">'+esc(sc.error)+'</p>';
+else if(sc.ok)hh+='<p class="ok">'+T('Matches the schema. This checks structure and types only, not whether the tool accepts the file at runtime.','يطابق المخطط. هذا يفحص البنية والأنواع فقط وليس قبول الأداة للملف وقت التشغيل.')+'</p>';
+else{hh+='<p class="err">'+T('Schema errors: ','أخطاء المخطط: ')+sc.total+'</p>';sc.errors.slice(0,15).forEach(function(e){hh+='<p class="err">'+esc(loc(e))+': '+esc(e.message)+'</p>'})}
+hh+='<p><a href="'+I.u+'" rel="noopener">'+T('Schema source','مصدر المخطط')+'</a></p>';o.innerHTML+=hh});
+else if(m&&!r.ok&&!r.error)o.innerHTML+='<p class="warn">'+T('Schema check skipped until the syntax errors are fixed.','تم تخطي فحص المخطط حتى تصلح أخطاء الصياغة.')+'</p>'}
+function show(h){$('o2').innerHTML=h}
+$('j').onclick=function(){var r=YT.toJSON($('i').value);if(r.error)return show('<p class="err">'+esc(r.error)+'</p>');show((r.notes||[]).map(function(n){return '<p class="warn">'+esc(n)+'</p>'}).join('')+box('JSON',r.json,'c1'))};
+$('r').onclick=function(){var v=$('i').value,r=YT.repair(v);if(r.error)return show('<p class="err">'+esc(r.error)+'</p>');
+if(!r.changed)return show('<p class="ok">'+T('Nothing to repair automatically.','لا يوجد ما يمكن إصلاحه تلقائيا.')+'</p>'+(r.validAfter?'':'<p class="err">'+T('The input is still not valid YAML. Fix the listed errors by hand.','المدخل ما زال غير صالح. أصلح الأخطاء المعروضة يدويا.')+'</p>'));
+rep=r.text;var h='<ul>'+r.steps.map(function(s){return '<li>'+esc(s.text)+(s.count>1?' ('+s.count+')':'')+'</li>'}).join('')+'</ul>';
+if(r.semantics==='unchanged')h+='<p class="ok">'+T('The parsed data is identical before and after (checked).','البيانات المقروءة متطابقة قبل وبعد (تم التحقق).')+'</p>';
+else if(r.semantics==='review')h+='<p class="warn">'+T('The input was not valid YAML. The fixed version is valid, but check that the structure is what you meant.','المدخل لم يكن YAML صالحا. النسخة المصلحة صالحة لكن تأكد أن البنية هي ما قصدته.')+'</p>';
+else h+='<p class="err">'+T('Still not valid after these steps.','ما زال غير صالح بعد هذه الخطوات.')+'</p>';
+h+=box(T('Changes (- removed, + added)','التغييرات (- محذوف، + مضاف)'),YT.diffLines(v,r.text,2),'c2')+'<button class="b" id="ap" type="button">'+T('Apply to the text box','طبّق على مربع النص')+'</button>';
+show(h);$('ap').onclick=function(){$('i').value=rep;show('');go()}};
+$('i').oninput=function(){show('');go()};$('m').onchange=go;go();
