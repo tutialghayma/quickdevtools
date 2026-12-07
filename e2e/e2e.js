@@ -69,6 +69,7 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   await yp.click('#r'); ok(/<TAB>/.test(await yp.innerText('#o2')) && /check that the structure/.test(await yp.innerText('#o2')), 'yaml: repair shows diff and a review warning');
   ok((await yp.inputValue('#i')).includes('\t'), 'yaml: text unchanged until Apply is pressed');
   await yp.click('#ap'); ok(await yp.inputValue('#i') === 'a:\n  - b\n' && /Valid YAML/.test(await yp.innerText('#o')), 'yaml: Apply writes the repaired text');
+  await yp.fill('#i', 'a: 1\nb: [x\nc: 3\n'); await yp.click('#o a.jl'); ok(await yp.evaluate(() => { const t = document.getElementById('i'); return document.activeElement === t && t.selectionStart !== t.selectionEnd && /\n/.test(t.value.slice(0, t.selectionStart)) && t.value.slice(t.selectionStart, t.selectionEnd).length > 0; }), 'yaml: clicking an error selects its line in the text box');
   await yp.fill('#i', 'a: 1\nb: [x, y]\n'); await yp.click('#j'); ok(/"b": \[/.test(await yp.innerText('#o2')), 'yaml: convert to JSON');
   await yp.fill('#i', '['.repeat(5000) + ']'.repeat(5000)); ok(/deeper than/.test(await yp.innerText('#o')), 'yaml: deep nesting refused without freezing');
   ok(yReq.every(l => l.startsWith('GET ' + base)), 'yaml: no requests leave the origin');
