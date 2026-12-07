@@ -171,8 +171,9 @@ TOOL['systemd'] = {
 $('days').innerHTML=D.map(function(d){return '<button type="button" data-d="'+d+'">'+d+'</button>'}).join('');
 function paint(){$('days').querySelectorAll('button').forEach(function(b){b.style.borderColor=sel[b.dataset.d]?'var(--ac)':'';b.style.fontWeight=sel[b.dataset.d]?'700':''})}
 $('days').onclick=function(e){var b=e.target.closest('button');if(!b)return;sel[b.dataset.d]=!sel[b.dataset.d];paint();go()};
+function tw(w){if(document.documentElement.lang!=='ar')return w;var m=/^Every (\d+) minutes/.exec(w);if(m)return 'كل '+m[1]+' دقيقة لا تقسم الساعة بالتساوي. يعيد systemd العد عند كل ساعة كاملة، فتكون الفترة قبل :00 أقصر. للحصول على فاصل دقيق استخدم OnUnitActiveSec='+m[1]+'min في ملف المؤقت بدلا من ذلك.';m=/^Day (\d+) does/.exec(w);if(m)return 'اليوم '+m[1]+' غير موجود في كل الأشهر (فبراير، وبعض الأشهر لليوم 31). يتخطى systemd تلك الأشهر.';return w}
 function go(){var o=$('o'),r=DT2.timerSpec({kind:$('k').value,n:$('n').value,time:$('t').value,day:$('m').value,days:D.filter(function(d){return sel[d]}),name:$('nm').value,command:$('c').value,persistent:$('pe').checked});
-if(r.error)return err(o,r.error);o.innerHTML=r.warnings.map(function(w){return '<p class="warn">'+esc(w)+'</p>'}).join('')+box('OnCalendar',r.onCalendar,'c1')+box(r.name+'.service',r.service,'c2')+box(r.name+'.timer',r.timer,'c3')+box(T('Enable','التفعيل'),'sudo cp '+r.name+'.service '+r.name+'.timer /etc/systemd/system/\\n'+r.enable,'c4')}
+if(r.error)return err(o,r.error);o.innerHTML=r.warnings.map(function(w){return '<p class="warn">'+esc(tw(w))+'</p>'}).join('')+box('OnCalendar',r.onCalendar,'c1')+box(r.name+'.service',r.service,'c2')+box(r.name+'.timer',r.timer,'c3')+box(T('Enable','التفعيل'),'sudo cp '+r.name+'.service '+r.name+'.timer /etc/systemd/system/\\n'+r.enable,'c4')}
 ['k','t','n','m','nm','c','pe'].forEach(function(i){$(i).oninput=go;$(i).onchange=go});paint();go();""",
 }
 TOOL['k8s'] = {
