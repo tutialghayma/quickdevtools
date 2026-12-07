@@ -22,7 +22,7 @@ jobs:
       - run: python3 gen2.py
       - name: Browser end-to-end tests on Chromium (CSP, network, a11y, dark, RTL, mobile, clipboard, worker)
         run: CHROME_PATH=$(which google-chrome) node e2e/e2e.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: site
           path: site
