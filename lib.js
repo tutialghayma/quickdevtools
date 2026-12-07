@@ -171,7 +171,11 @@
       try { out[k] = JSON.parse(d.text); } catch (e) { return { error: 'Part ' + (i + 1) + ' is not valid JSON' }; }
     }
     out.times = {};
-    for (const k of ['exp', 'iat', 'nbf']) if (typeof out.payload[k] === 'number') out.times[k] = new Date(out.payload[k] * 1000).toISOString();
+    if (out.payload && typeof out.payload === 'object') for (const k of ['exp', 'iat', 'nbf']) {
+      const v = out.payload[k];
+      const d = typeof v === 'number' ? new Date(v * 1000) : null;
+      if (d && !isNaN(d)) out.times[k] = d.toISOString(); // numbers outside the JS date range are left as raw numbers
+    }
     return out;
   }
   // split a CIDR block into subnets with a longer prefix
