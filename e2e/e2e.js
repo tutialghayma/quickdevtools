@@ -83,6 +83,15 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   await yp.waitForFunction(() => /Schema errors/.test(document.getElementById('o').innerText), null, { timeout: 5000 }).catch(() => {});
   ok(/line 4/.test(await yp.innerText('#o')) && /bogus_option/.test(await yp.innerText('#o')), 'yaml: Compose schema error with line number');
   ok(yReq.every(l => l.startsWith('GET ' + base)), 'yaml: schema files are same-origin requests only');
+  await yp.selectOption('#m', 'kubernetes');
+  await yp.fill('#i', 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: three\n  selector:\n    matchLabels: {app: web}\n  template:\n    metadata:\n      labels: {app: web}\n    spec:\n      containers:\n        - name: web\n          image: nginx\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: s\n');
+  await yp.waitForFunction(() => /Schema errors/.test(document.getElementById('o').innerText), null, { timeout: 15000 }).catch(() => {});
+  ok(/Schema errors/.test(await yp.innerText('#o')) && /replicas must be integer/.test(await yp.innerText('#o')) && /line 6/.test(await yp.innerText('#o')), 'yaml: Kubernetes Deployment schema error with line number');
+  ok(/Not checked \(no bundled schema for this kind\): Secret/.test(await yp.innerText('#o')), 'yaml: Kubernetes unsupported kind is listed as not checked');
+  ok(yReq.every(l => l.startsWith('GET ' + base)), 'yaml: Kubernetes schema files are same-origin requests only');
+  await yp.fill('#i', 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: c\ndata:\n  k: v\n');
+  await yp.waitForFunction(() => /Matches the schema/.test(document.getElementById('o').innerText), null, { timeout: 5000 }).catch(() => {});
+  ok(/Matches the schema/.test(await yp.innerText('#o')) && /structure and types only/.test(await yp.innerText('#o')), 'yaml: valid ConfigMap matches and the label says structure and types only');
   const r404 = await pg.goto(base + '/no-such-page'); ok(r404.status() === 404, '404 status for unknown path');
   await b.close(); srv.close();
   console.log('e2e assertions: ' + (pass + fail) + ' passed: ' + pass + ' failed: ' + fail); console.log(axeSummary.filter(s => !/clean$/.test(s)).slice(0, 12).join('\n'));
