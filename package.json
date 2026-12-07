@@ -4,12 +4,15 @@
   "description": "Static site generator and tests for QuickDevTools. No runtime dependencies; dev dependencies are only for tests.",
   "scripts": {
     "build": "python3 gen2.py",
-    "test": "node test.js && node test2.js && node --test test3.js test4.js test5.js test6.js test7.js",
+    "pretest": "node build-schemas.mjs",
+    "test": "node test.js && node test2.js && node --test test3.js test4.js test5.js test6.js test7.js test8.js",
     "coverage": "c8 --check-coverage --lines 98 --branches 90 --include=lib.js --include=lib2.js --reporter=text npm test",
     "build:yaml": "node build-yaml.mjs",
+    "build:schemas": "node build-schemas.mjs",
     "e2e": "python3 gen2.py && node e2e/e2e.js"
   },
   "devDependencies": {
+    "ajv": "8.20.0",
     "axe-core": "4.14.1",
     "c8": "12.0.0",
     "esbuild": "0.28.2",
