@@ -34,7 +34,7 @@ button.b{background:var(--ac);color:var(--acfg);border:0;border-radius:8px;paddi
 .out .t{font-size:.8rem;color:var(--mut);margin-bottom:2px}
 table{border-collapse:collapse;width:100%;direction:ltr;text-align:left;font-size:.92rem}td,th{border:1px solid var(--bd);padding:6px 9px}th{background:var(--code)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.grid a.t{display:block;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;text-decoration:none;color:var(--fg)}.grid a.t:hover{border-color:var(--ac)}.grid a.t b{display:block;color:var(--ac)}.grid a.t span{color:var(--mut);font-size:.88rem}
-.err{color:var(--er);font-weight:600}.warn{color:#b26a00}:root[data-theme=dark] .warn{color:#ffb74d}.ok{color:var(--ok);font-weight:600}
+.err{color:var(--er);font-weight:600}.warn{color:#8a5300}:root[data-theme=dark] .warn{color:#ffb74d}.ok{color:var(--ok);font-weight:600}
 code{background:var(--code);padding:1px 5px;border-radius:4px;direction:ltr;unicode-bidi:embed}
 .pm td,.pm th{text-align:center}
 footer{border-top:1px solid var(--bd);background:var(--card);color:var(--mut);font-size:.88rem;padding:18px 0}footer a{margin-inline-end:14px}
