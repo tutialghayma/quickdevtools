@@ -1,6 +1,7 @@
 import os, shutil, json, datetime
 BASE = open("base.txt").read().strip() if os.path.exists("base.txt") else "https://quickdevtools.pages.dev"
-GSC = open('gsc_token.txt').read().strip() if os.path.exists('gsc_token.txt') else ''
+# Public Google Search Console verification token, served in the homepage meta tag. Not a secret.
+GSC = 'ebzvJrRhVVE5wV5-t95sNMy3z9kopw-cObmZwYgHPnA'
 REPO = "https://github.com/tutialghayma/quickdevtools"
 TODAY = datetime.date.today().isoformat()
 BRAND = "QuickDevTools"

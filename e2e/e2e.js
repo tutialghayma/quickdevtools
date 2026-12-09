@@ -6,6 +6,7 @@ const SITE = path.resolve(__dirname, '..', 'site');
 const hdr = fs.readFileSync(path.join(SITE, '_headers'), 'utf8');
 const csp = (hdr.match(/Content-Security-Policy: (.*)/) || [])[1];
 const swcsp = (hdr.match(/\/sw\.js\n(?:  .*\n)*?  Content-Security-Policy: (.*)/) || [])[1];
+const mwcsp = (fs.readFileSync(path.join(__dirname, '..', 'functions', '_middleware.js'), 'utf8').match(/Content-Security-Policy': "([^"]+)"/) || [])[1];
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.xml': 'application/xml', '.txt': 'text/plain' };
 const srv = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
@@ -96,6 +97,7 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   ok(/Matches the schema/.test(await yp.innerText('#o')) && /structure and types only/.test(await yp.innerText('#o')), 'yaml: valid ConfigMap matches and the label says structure and types only');
   const r404 = await pg.goto(base + '/no-such-page'); ok(r404.status() === 404, '404 status for unknown path');
   ok(!/^\/\*$/m.test(hdr) && /connect-src 'self'/.test(swcsp || '') && /connect-src 'none'/.test(csp), 'headers: no /* rule (it would add the page CSP to /sw.js), /sw.js has its own CSP, pages keep connect-src none');
+  ok(mwcsp === csp, 'functions/_middleware.js CSP matches the _headers page CSP (middleware re-adds page headers to 404 responses)');
   if (BROWSER === 'chromium') {
     const sctx = await b.newContext(); const sp = await sctx.newPage(); const serr = [];
     sp.on('console', m => { if (m.type() === 'error') serr.push(m.text()); }); sp.on('pageerror', e => serr.push(e.message));
