@@ -54,9 +54,14 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   const btn = await pg.$('button.cp'); if (btn && BROWSER !== 'chromium') { await btn.click(); ok(true, 'copy button clickable without error on ' + BROWSER + ' (clipboard read needs Chromium permissions)'); } else if (btn) { await btn.click(); const clip = await pg.evaluate(() => navigator.clipboard.readText()); ok(/chmod|755|rwx/.test(clip), 'copy button writes to clipboard: ' + clip.slice(0, 30)); } else ok(false, 'copy button present');
   await pg.click('#theme'); const t1 = await pg.evaluate(() => document.documentElement.getAttribute('data-theme')); await pg.reload(); ok(await pg.evaluate(() => document.documentElement.getAttribute('data-theme')) === t1, 'theme toggle persists after reload');
   const cp = await ctx.newPage(); await cp.goto(base + '/ceph/', { waitUntil: 'networkidle' });
-  ok(/61\.8 TiB/.test(await cp.innerText('#o')) && /327\.4 TiB/.test(await cp.innerText('#o')), 'ceph: default worked example shows raw 327.4 TiB and safe 61.8 TiB');
+  ok(/77\.3 TiB/.test(await cp.innerText('#o')) && /327\.4 TiB/.test(await cp.innerText('#o')), 'ceph: default worked example shows raw 327.4 TiB and safe 77.3 TiB');
   await cp.fill('#pr', '8+3');
-  ok(/134\.9 TiB/.test(await cp.innerText('#o')) && /needs at least 11 hosts/.test(await cp.innerText('#o')), 'ceph: EC 8+3 shows 134.9 TiB and warns k+m exceeds hosts');
+  ok(/Cannot place/.test(await cp.innerText('#o')) && /needs 11 hosts/.test(await cp.innerText('#o')), 'ceph: EC 8+3 on 6 hosts shows cannot-place, no capacity number');
+  await cp.fill('#pr', '3'); await cp.fill('#hs', '3');
+  ok(/Cannot restore protection/.test(await cp.innerText('#o')) && !/Safe usable/.test(await cp.innerText('#o')), 'ceph: 3 hosts size=3 lose 1 shows cannot-restore and no safe row');
+  await cp.fill('#hs', '4');
+  ok(/Safe usable/.test(await cp.innerText('#o')), 'ceph: 4 hosts size=3 lose 1 is feasible again');
+  await cp.fill('#hs', '6');
   await cp.fill('#pr', '7');
   ok(/replication size|erasure coding/i.test(await cp.innerText('#o')), 'ceph: invalid protection shows an error');
   await cp.fill('#pr', '3'); await cp.fill('#sz', 'abc');
