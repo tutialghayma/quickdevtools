@@ -160,28 +160,37 @@
     if (hosts > osds) return { error: 'Hosts cannot exceed OSDs (assume at least one OSD per host)' };
     if (!Number.isInteger(fail) || fail < 0 || fail >= hosts) return { error: 'Hosts to lose must be a whole number from 0 to hosts - 1' };
     if (!(nf > 0 && nf <= 0.95)) return { error: 'Nearfull ratio must be above 0 and at most 0.95 (the Ceph full ratio)' };
-    let f, label; const notes = [];
+    let f, label, domains; const notes = [];
     const p = String(o.protection || '3').trim();
     const ec = p.match(/^(\d{1,2})\+(\d{1,2})$/);
     if (ec) {
       const k = +ec[1], m = +ec[2];
       if (k < 2) return { error: 'Erasure coding k must be 2 or more' };
       if (m < 1) return { error: 'Erasure coding m must be 1 or more (m=0 gives no redundancy)' };
-      f = (k + m) / k; label = 'EC ' + k + '+' + m;
-      if (k + m > hosts) notes.push('EC ' + k + '+' + m + ' places ' + (k + m) + ' chunks of every stripe on different hosts (failure domain host), so it needs at least ' + (k + m) + ' hosts. With ' + hosts + ' hosts the CRUSH rule cannot place data.');
+      f = (k + m) / k; label = 'EC ' + k + '+' + m; domains = k + m;
     } else if (/^\d$/.test(p)) {
       const r = +p;
       if (r < 2 || r > 4) return { error: 'Replication size must be 2, 3 or 4. For erasure coding write k+m, for example 8+3' };
-      f = r; label = 'size=' + r;
+      f = r; label = 'size=' + r; domains = r;
       if (r === 2) notes.push('size=2 keeps only two copies: one more failure during recovery can lose data. Ceph recommends size=3.');
-      if (r > hosts) notes.push('size=' + r + ' puts every copy on a different host (failure domain host), so it needs at least ' + r + ' hosts. With ' + hosts + ' hosts the CRUSH rule cannot place data.');
     } else return { error: 'Data protection must be a replication size (2, 3 or 4) or erasure coding as k+m, for example 8+3' };
     const osdTiB = unit === 'TB' ? size * 1e12 / Math.pow(2, 40) : size;
     const raw = osds * osdTiB, rawPerHost = raw / hosts, rawAfter = raw - fail * rawPerHost;
-    const ideal = raw / f, safe = rawAfter * nf / f;
+    const ideal = raw / f, survivors = hosts - fail;
+    const out = { rawTiB: raw, rawPerHostTiB: rawPerHost, redundancy: f, protectionLabel: label, domains, idealUsableTiB: ideal, rawAfterLossTiB: rawAfter, warnTiB: raw * 0.85 / f, throttleTiB: raw * 0.90 / f, stopTiB: raw * 0.95 / f, notes };
+    if (domains > hosts) {
+      out.placementError = 'Cannot place: ' + label + ' puts every ' + (ec ? 'chunk of a stripe' : 'copy') + ' on a different host (failure domain host), so it needs ' + domains + ' hosts, but the cluster has ' + hosts + '. Add hosts or choose a smaller ' + (ec ? 'k+m' : 'size') + '.';
+      return out;
+    }
+    if (fail > 0 && domains > survivors) {
+      out.restoreError = 'Cannot restore protection after losing ' + fail + (fail > 1 ? ' hosts' : ' host') + ': ' + label + ' needs ' + domains + ' distinct hosts, but only ' + survivors + ' survive. Placement groups stay degraded: data keeps being served from the surviving copies, but lost copies cannot be re-created until hosts are replaced. Until then the limit is the fullness ladder below.';
+      return out;
+    }
     if (osds % hosts) notes.push('OSDs do not divide evenly across hosts; results assume an even spread and are approximate.');
     if (fail > 0) notes.push('The reserve assumes the lost hosts\' share of data is re-protected onto the survivors. If another host fails before recovery finishes, data can be lost.');
-    return { rawTiB: raw, rawPerHostTiB: rawPerHost, redundancy: f, protectionLabel: label, idealUsableTiB: ideal, rawAfterLossTiB: rawAfter, safeUsableTiB: safe, warnTiB: raw * 0.85 / f, throttleTiB: raw * 0.90 / f, stopTiB: raw * 0.95 / f, notes };
+    notes.push('All numbers are balanced-distribution estimates (even CRUSH placement and balancer), not per-OSD guarantees.');
+    out.safeUsableTiB = rawAfter * nf / f;
+    return out;
   }
   const api = { umask, umaskForDirMode, chmodApply, timerSpec, parseCpu, parseMem, fmtMem, fmtCpu, k8sResources, regexTest, ceph };
   if (typeof module !== 'undefined') module.exports = api; else root.DT2 = api;
