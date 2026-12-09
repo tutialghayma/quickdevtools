@@ -145,6 +145,44 @@
     }
     return { matches: out, count: out.length, truncated: out.length >= max };
   }
-  const api = { umask, umaskForDirMode, chmodApply, timerSpec, parseCpu, parseMem, fmtMem, fmtCpu, k8sResources, regexTest };
+  // Ceph usable capacity. Sources: docs.ceph.com mon config ref (full ratio default 0.95,
+  // nearfull 0.85, backfillfull 0.90) and the documented capacity-planning method.
+  function ceph(o) {
+    const num = (v) => { const n = Number(String(v).trim()); return Number.isFinite(n) ? n : NaN; };
+    const osds = num(o.osds), size = num(o.osdSize), hosts = num(o.hosts);
+    const fail = o.failHosts === undefined || String(o.failHosts).trim() === '' ? 1 : num(o.failHosts);
+    const nf = o.nearfull === undefined || String(o.nearfull).trim() === '' ? 0.85 : num(o.nearfull);
+    if (!Number.isInteger(osds) || osds < 1) return { error: 'Number of OSDs must be a whole number, 1 or more' };
+    if (!(size > 0)) return { error: 'OSD size must be a positive number' };
+    const unit = String(o.unit || 'TB').trim();
+    if (unit !== 'TB' && unit !== 'TiB') return { error: 'Unit must be TB or TiB' };
+    if (!Number.isInteger(hosts) || hosts < 1) return { error: 'Number of hosts must be a whole number, 1 or more' };
+    if (hosts > osds) return { error: 'Hosts cannot exceed OSDs (assume at least one OSD per host)' };
+    if (!Number.isInteger(fail) || fail < 0 || fail >= hosts) return { error: 'Hosts to lose must be a whole number from 0 to hosts - 1' };
+    if (!(nf > 0 && nf <= 0.95)) return { error: 'Nearfull ratio must be above 0 and at most 0.95 (the Ceph full ratio)' };
+    let f, label; const notes = [];
+    const p = String(o.protection || '3').trim();
+    const ec = p.match(/^(\d{1,2})\+(\d{1,2})$/);
+    if (ec) {
+      const k = +ec[1], m = +ec[2];
+      if (k < 2) return { error: 'Erasure coding k must be 2 or more' };
+      if (m < 1) return { error: 'Erasure coding m must be 1 or more (m=0 gives no redundancy)' };
+      f = (k + m) / k; label = 'EC ' + k + '+' + m;
+      if (k + m > hosts) notes.push('EC ' + k + '+' + m + ' places ' + (k + m) + ' chunks of every stripe on different hosts (failure domain host), so it needs at least ' + (k + m) + ' hosts. With ' + hosts + ' hosts the CRUSH rule cannot place data.');
+    } else if (/^\d$/.test(p)) {
+      const r = +p;
+      if (r < 2 || r > 4) return { error: 'Replication size must be 2, 3 or 4. For erasure coding write k+m, for example 8+3' };
+      f = r; label = 'size=' + r;
+      if (r === 2) notes.push('size=2 keeps only two copies: one more failure during recovery can lose data. Ceph recommends size=3.');
+      if (r > hosts) notes.push('size=' + r + ' puts every copy on a different host (failure domain host), so it needs at least ' + r + ' hosts. With ' + hosts + ' hosts the CRUSH rule cannot place data.');
+    } else return { error: 'Data protection must be a replication size (2, 3 or 4) or erasure coding as k+m, for example 8+3' };
+    const osdTiB = unit === 'TB' ? size * 1e12 / Math.pow(2, 40) : size;
+    const raw = osds * osdTiB, rawPerHost = raw / hosts, rawAfter = raw - fail * rawPerHost;
+    const ideal = raw / f, safe = rawAfter * nf / f;
+    if (osds % hosts) notes.push('OSDs do not divide evenly across hosts; results assume an even spread and are approximate.');
+    if (fail > 0) notes.push('The reserve assumes the lost hosts\' share of data is re-protected onto the survivors. If another host fails before recovery finishes, data can be lost.');
+    return { rawTiB: raw, rawPerHostTiB: rawPerHost, redundancy: f, protectionLabel: label, idealUsableTiB: ideal, rawAfterLossTiB: rawAfter, safeUsableTiB: safe, warnTiB: raw * 0.85 / f, throttleTiB: raw * 0.90 / f, stopTiB: raw * 0.95 / f, notes };
+  }
+  const api = { umask, umaskForDirMode, chmodApply, timerSpec, parseCpu, parseMem, fmtMem, fmtCpu, k8sResources, regexTest, ceph };
   if (typeof module !== 'undefined') module.exports = api; else root.DT2 = api;
 })(typeof window !== 'undefined' ? window : this);
