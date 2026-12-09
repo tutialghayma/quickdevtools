@@ -19,7 +19,7 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const b = await launcher.launch(BROWSER === 'chromium' ? { executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] } : {});
-  const slugs = ['', 'cidr/', 'split/', 'chmod/', 'umask/', 'cron/', 'systemd/', 'k8s/', 'yaml/', 'regex/', 'base64/', 'jwt/', 'privacy/', 'about/', 'contact/'];
+  const slugs = ['', 'ceph/', 'cidr/', 'split/', 'chmod/', 'umask/', 'cron/', 'systemd/', 'k8s/', 'yaml/', 'regex/', 'base64/', 'jwt/', 'privacy/', 'about/', 'contact/'];
   const pages = []; for (const s of slugs) { pages.push('/' + s); pages.push('/ar/' + s); }
   const axeSummary = [];
   for (const p of pages) {
@@ -53,6 +53,15 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
   await inputs[0].fill('755');
   const btn = await pg.$('button.cp'); if (btn && BROWSER !== 'chromium') { await btn.click(); ok(true, 'copy button clickable without error on ' + BROWSER + ' (clipboard read needs Chromium permissions)'); } else if (btn) { await btn.click(); const clip = await pg.evaluate(() => navigator.clipboard.readText()); ok(/chmod|755|rwx/.test(clip), 'copy button writes to clipboard: ' + clip.slice(0, 30)); } else ok(false, 'copy button present');
   await pg.click('#theme'); const t1 = await pg.evaluate(() => document.documentElement.getAttribute('data-theme')); await pg.reload(); ok(await pg.evaluate(() => document.documentElement.getAttribute('data-theme')) === t1, 'theme toggle persists after reload');
+  const cp = await ctx.newPage(); await cp.goto(base + '/ceph/', { waitUntil: 'networkidle' });
+  ok(/61\.8 TiB/.test(await cp.innerText('#o')) && /327\.4 TiB/.test(await cp.innerText('#o')), 'ceph: default worked example shows raw 327.4 TiB and safe 61.8 TiB');
+  await cp.fill('#pr', '8+3');
+  ok(/134\.9 TiB/.test(await cp.innerText('#o')) && /needs at least 11 hosts/.test(await cp.innerText('#o')), 'ceph: EC 8+3 shows 134.9 TiB and warns k+m exceeds hosts');
+  await cp.fill('#pr', '7');
+  ok(/replication size|erasure coding/i.test(await cp.innerText('#o')), 'ceph: invalid protection shows an error');
+  await cp.fill('#pr', '3'); await cp.fill('#sz', 'abc');
+  ok(/positive number/i.test(await cp.innerText('#o')), 'ceph: non-numeric OSD size shows an error');
+  await cp.fill('#sz', '12');
   const reqLog = []; ctx.on('request', r => reqLog.push(r.method() + ' ' + r.url() + ' ' + (r.postData() || '')));
   const rp = await ctx.newPage(); await rp.goto(base + '/regex/', { waitUntil: 'networkidle' });
   await rp.evaluate(() => { window.__gaps = 0; let last = performance.now(); setInterval(() => { const n = performance.now(); window.__gaps = Math.max(window.__gaps, n - last); last = n; }, 20); });
